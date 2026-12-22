@@ -12,6 +12,7 @@
 //   כרטיס:  <div data-src="file|tiktok|instagram|youtube" data-vid="כתובת הקובץ או מזהה"><!-- תמונת שער --></div>
 //   data-on נמצא על הכרטיס הנוכחי, data-live כשהסרטון באמת מתנגן ואפשר להסתיר את השער
 //   busy: טיקטוק סירבה זמנית (2005). קורה כשהיא לא יודעת מאיזה אתר נפתח הנגן, ולכן לכל מסגרת יש referrerPolicy משלה. להציג "טיקטוק עמוסה, נגיעה לניסיון נוסף". זה זמני, לא לסמן את הסרטון כלא מתנגן
+//   טיקטוק מנגנת פעם אחת (loop=0) ומודיעה כשנגמר (onStateChange 0). app.js עובר לסרטון הבא, או מנגן שוב. בלולאה שלהם אין הודעת סוף
 //   data-ready כשהנגן נטען. באינסטגרם מציגים את הנגן רק אז, כדי שלא יהבהב
 //   מצבים: idle, loading, cover (מחכה לנגיעה), preview (זז בלי קול, להציג "נגיעה לקול"), tap (לחיצה על הנגן עצמו), playing, paused, error, outside
 //   p.tap() נגיעה בסרטון: מפעילה או עוצרת · p.refresh() אחרי שנוספו כרטיסים · p.stop() ו־p.resume() · p.sound(false) · p.destroy()
@@ -25,7 +26,7 @@ export const still = (src, id) => STILL[src] ? `<iframe class="still" data-f="${
 export function fit(root) { root.querySelectorAll('iframe.still').forEach(f => { const b = f.parentElement, w = b.clientWidth, h = b.clientHeight, ig = f.dataset.f === 'instagram', W = ig ? 360 : 325, H = ig ? 640 : 578, k = ig ? Math.max(h / 450, w / 360) : Math.max(w / W, h / H) * 1.28;
   Object.assign(f.style, { position: 'absolute', border: 0, width: W + 'px', height: H + 'px', left: (w - W * k) / 2 + 'px', top: ig ? -55 * k + 'px' : (h - H * k) / 2 + 'px', transformOrigin: '0 0', transform: `scale(${k})`, pointerEvents: 'none' }); }); }
 export const FRAME = {
-  tiktok: id => `https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=1&muted=1&rel=0&loop=1&fullscreen_button=0&native_context_menu=0`,
+  tiktok: id => `https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=1&muted=1&rel=0&loop=0&fullscreen_button=0&native_context_menu=0`,
   instagram: id => `https://www.instagram.com/reel/${encodeURIComponent(id)}/embed/`,
   youtube: id => `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1`
 };
