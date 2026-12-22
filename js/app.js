@@ -9,6 +9,7 @@ import { sea } from './sea.js';
 import { scene, MINI, chart, STEP, poster, sleeve } from './scenes.js';
 import { thing, pict, IDEAS, ICONS } from './things.js';
 import { createPlayer, still, fit } from './player.js';
+import { logo } from './logo.js';
 import { resolve } from './resolve.js';
 import { figure } from './people.js';
 import { $, esc, icon, toast, sheet, closeSheet, sheetOpen, confirmSheet, saveFile, pickFile, ltr } from './ui.js';
@@ -98,6 +99,8 @@ function todo() {
 const act = () => [...L('song').map(x => [x, `שיר חדש, ${esc(x.title)}`, 'music']), ...L('reel').map(x => [x, `סרטון ${({ shoot: 'לצילום', eat: 'של אוכל', do: 'לעשות' })[x.cat]}`, 'feed']), ...L('gear').map(x => [x, `צריך ${esc(x.title)}`, 'lists']), ...L('exp').map(x => [x, `הוצאה חדשה, ${esc(x.title)}`, 'money']), ...L('claim').map(x => { const g = store.get(x.of); return g && [x, `${esc(g.title)}, ${x.st === 'done' ? 'סגור' : 'עליי'}`, 'lists']; }).filter(Boolean), ...L('say').map(x => { const g = store.get(x.of); return g && [x, `"${esc(x.t.length > 40 ? x.t.slice(0, 40) + '…' : x.t)}"`, { song: 'music', reel: 'feed', photo: 'album' }[g.type] || 'home']; }).filter(Boolean)].filter(x => x[0].by !== me()).sort((a, b) => newest(a[0], b[0])).slice(0, 4);
 
 // ---------- מסכים ----------
+// הספירה לאחור, ובזמן הטיול היום בים
+const days = () => { const d = M.daysTo(START), n = 1 - d, [a, b] = d > 1 ? [ltr(d), 'ימים ליוון'] : d === 1 ? ['מחר', 'מפליגים'] : n < 9 ? [`יום ${ltr(n)}`, 'בים'] : ['היה חלום', '']; return `<p class="days"><b>${a}</b>${b ? `<span>${b}</span>` : ''}</p>`; };
 const V = {
   home() {
     const t = todo();
@@ -165,7 +168,7 @@ const pic = x => { if (x.local) return pics.has(x.id) ? `<img src="${pics.get(x.
 // הסירה נבנית פעם אחת בלבד, ונשארת אותו אובייקט בכל חיי האפליקציה. רק המספר והאנשים מתעדכנים בתוכה
 let hero = null, gateSea = null;
 const onDeck = () => { const m = M.going(mem()); return [...m.filter(x => x.id === me()), ...m.filter(x => x.id !== me())].map(p => ({ id: p.id, look: p.look, label: esc(p.name) })); };
-function fillHero() { const m = M.going(mem()), d = M.daysTo(START), h = `<bdi class="lg" dir="ltr">Havuyacht</bdi>${d > 0 ? `<b>${ltr(d)}</b><span>${d === 1 ? 'יום אחד ליוון' : 'ימים ליוון'}</span>` : d > -8 ? `<b>${ltr(1 - d)}</b><span>היום ה־${ltr(1 - d)} בים</span>` : '<span>היה חלום</span>'}<small>${m.length} על הסיפון</small>`, c = $('.cnt', hero); if (c._h !== h) { c._h = h; c.innerHTML = h; } crew($('#boat', hero), onDeck()); }
+function fillHero() { const h = logo(116) + days(), c = $('.cnt', hero); if (c._h !== h) { c._h = h; c.innerHTML = h; } crew($('#boat', hero), onDeck()); }
 function mountHero(slot) {
   if (!hero) { hero = document.createElement('section'); hero.className = 'hero'; hero.id = 'hero'; hero.innerHTML = `<canvas id="sea"></canvas><button class="ib" id="gear" data-a="tab" data-k="sys" aria-label="הגדרות">${ic('set')}</button><div class="cnt"></div>${boat(onDeck())}`; slot.replaceWith(hero); waters = sea($('canvas', hero), { hull: 1, at: clock }); } else slot.replaceWith(hero);
   fillHero(); if (waters) waters.wake();
@@ -188,7 +191,7 @@ function notify() {
   banner.innerHTML = `${face(person(o.by).look, 46)}<span><b>הצעה אישית מאת ${esc(person(o.by).name)}</b><small>${esc(g.title)}</small></span>${pictOf(g, 42)}`; banner.hidden = false; play(banner, [{ transform: 'translateY(-130%)' }, { transform: 'none' }], { ms: T.sheet, ease: 'spring' }); const shut = async () => { clearTimeout(banner._t); await play(banner, [{ transform: 'none' }, { transform: 'translateY(-130%)' }], { ease: 'inn', fill: 'forwards' }); banner.hidden = true; banner.getAnimations().forEach(a => a.cancel()); };
   clearTimeout(banner._t); banner._t = setTimeout(shut, 6000); banner.onclick = () => { shut(); A.item(g.id); };
 }
-const gate = () => `<main class="gate join"><canvas id="sea"></canvas><bdi class="lg" dir="ltr">Havuyacht</bdi><p>עולים לסיפון</p><form data-form="join"><label class="fld"><span>קוד הזמנה</span><input name="code" required dir="ltr" autocapitalize="characters" autocomplete="off" value="${esc(invite)}"></label><label class="fld"><span>איך קוראים לך</span><input name="name" required maxlength="20" autocomplete="nickname"></label>${err ? `<p class="err" role="alert">${esc(err)}</p>` : ''}<button class="btn pri" ${wait ? 'disabled' : ''}>${wait ? 'רגע…' : 'להצטרף להפלגה'}</button></form></main>`;
+const gate = () => `<main class="gate join"><canvas id="sea"></canvas>${logo(196)}<p>עולים לסיפון</p><form data-form="join"><label class="fld"><span>קוד הזמנה</span><input name="code" required dir="ltr" autocapitalize="characters" autocomplete="off" value="${esc(invite)}"></label><label class="fld"><span>איך קוראים לך</span><input name="name" required maxlength="20" autocomplete="nickname"></label>${err ? `<p class="err" role="alert">${esc(err)}</p>` : ''}<button class="btn pri" ${wait ? 'disabled' : ''}>${wait ? 'רגע…' : 'להצטרף להפלגה'}</button></form></main>`;
 const smooth = () => { notify(); const bar = $('.prog i'), was = bar && bar.style.width; if ($('#list') && !busy()) flip(root, () => render(true)); else render(); const now = $('.prog i'); if (now && was && now.style.width !== was) play(now, [{ width: was }, { width: now.style.width }], { ms: 520 }); };
 document.addEventListener('still', () => { if (dirty) smooth(); }); root.addEventListener('focusout', () => setTimeout(() => { if (dirty) render(); }, 60));
 store.onChange(() => { if (live) live(); if (S.needLogin) { S.needLogin = false; if (!api.hasSession()) { screen = 'join'; err = 'צריך להצטרף מחדש'; return render(true); } } if (screen === 'main') smooth(); });
