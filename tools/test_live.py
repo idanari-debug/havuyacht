@@ -1,0 +1,52 @@
+"""שני טלפונים מול מסד נתונים מקומי שמריץ את פונקציית השרת האמיתית. שימוש: python3 tools/test_live.py תיקיית_צילומים"""
+import sys,subprocess,os,json,tempfile,glob,shutil;sys.path.insert(0,'tools');import check_app as C
+from playwright.sync_api import sync_playwright
+out=sys.argv[1] if len(sys.argv)>1 else '/tmp/live';os.makedirs(out,exist_ok=True)
+B=sorted(glob.glob('/usr/lib/postgresql/*/bin'))[-1];D=tempfile.mkdtemp();os.chmod(D,0o777);P='5598'
+def su(c):return subprocess.run(['su','postgres','-s','/bin/bash','-c',c],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+def sql(q,**v):
+    r=subprocess.run([B+'/psql','-h',D,'-p',P,'-U','postgres','-qtA','-v','ON_ERROR_STOP=1']+[x for k,w in v.items() for x in('-v',f'{k}={w}')],input=q,capture_output=True,text=True)
+    if r.returncode:raise Exception(r.stderr)
+    return r.stdout.strip()
+su(f"{B}/initdb -D {D}/db -U postgres -A trust && {B}/pg_ctl -D {D}/db -o '-p {P} -k {D}' -l {D}/log -w start")
+def ok(x,m):print('✓' if x else '✗',m);assert x,m
+try:
+    sql("create role anon nologin;create role authenticated nologin;grant usage on schema public to anon;");sql(open('supabase/group.sql').read());sql("insert into havuyacht.groups(code_hash) values(encode(sha256('TESTCODE1234'),'hex'))")
+    sv,u=C.serve('.')
+    def rpc(r):
+        q=r.request
+        if q.method=='OPTIONS':return r.fulfill(status=204,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'})
+        b=json.loads(q.post_data);t=b.get('t');v=dict(a=b['a'],b=json.dumps(b['b']),t=t or '')
+        r.fulfill(content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=sql("set role anon;select public.havuyacht_call(:'a',nullif(:'t',''),:'b'::jsonb);",**v))
+    SONG={'songs':[{'id':'5','title':'שיר בדיקה','artist':'זמר','art':'https://is1-ssl.mzstatic.com/x.jpg','preview':'https://audio-ssl.itunes.apple.com/x.m4a','apple':'https://music.apple.com/x'}]}
+    def fn(r):
+        if r.request.method=='OPTIONS':return r.fulfill(status=204,headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'})
+        r.fulfill(content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps(SONG))
+    with sync_playwright() as p:
+        b=p.chromium.launch(executable_path='/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None);er=[]
+        def phone(name,code='TESTCODE1234'):
+            c=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,service_workers='block');c.route('**/rest/v1/rpc/**',rpc);c.route('**/functions/v1/**',fn);c.route('**/*mzstatic.com/**',lambda r:r.fulfill(content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg"/>'));c.route('**/*itunes.apple.com/**',lambda r:r.abort())
+            g=c.new_page();g.on('pageerror',lambda e:er.append(name+': '+str(e)) if "'update'" not in str(e) else None);g.goto(u+'?live');g.wait_for_selector('[name=code]');g.fill('[name=code]',code);g.fill('[name=name]',name);g.keyboard.press('Enter');g.wait_for_selector('.gate [role=alert], #sv',timeout=30000);g.wait_for_timeout(600);return g
+        def intro(g):
+            g.get_by_text('לעלות לסיפון').click();g.wait_for_timeout(2600)
+            if g.get_by_text('דילוג').count():g.get_by_text('דילוג').click();g.wait_for_timeout(500)
+        def tab(g,k):g.click(f'.tabs [data-k={k}]');g.wait_for_timeout(500)
+        def sync(g):g.evaluate("document.dispatchEvent(new Event('visibilitychange'))");g.wait_for_timeout(1500)
+        z=phone('זר','WRONGCODE123');ok(z.get_by_text('קוד ההזמנה לא נכון').count()>0,'קוד שגוי נדחה')
+        a=phone('אלון');intro(a);a.screenshot(path=out+'/1_home.png');print(a.inner_text('.view')[:120]);ok('על הסיפון' in a.inner_text('.view') ,'ראשון על הסיפון')
+        for k in('money','lists','music','feed','home'):tab(a,k);a.screenshot(path=f'{out}/2_{k}.png')
+        for k in('polls','route','album','docs','sys'):
+            tab(a,'home');x=a.locator(f'[data-a=tab][data-k={k}]')
+            if x.count():x.first.click();a.wait_for_timeout(500);a.screenshot(path=f'{out}/3_{k}.png')
+        tab(a,'music');a.click('[data-a=edit][data-k=song]');a.wait_for_timeout(500);a.fill('[name=t]','שיר');a.wait_for_timeout(1000);a.screenshot(path=out+'/4_search.png');a.click('.pick');a.wait_for_timeout(300);ok(a.input_value('[name=a]')=='זמר','בחירה ממלאת שם וזמר');a.screenshot(path=out+'/5_picked.png');a.click('[data-cta]');a.wait_for_timeout(1500)
+        ok(sql("select body->>'preview' from havuyacht.docs where body->>'type'='song'").startswith('https://audio'),'השיר נשמר בשרת עם קטע להאזנה');a.screenshot(path=out+'/6_song.png')
+        c=phone('בר');intro(c);tab(c,'music');ok(c.get_by_text('שיר בדיקה').count()>0,'חבר שני רואה את השיר')
+        tab(c,'home');c.click('[data-a=tab][data-k=route]');c.wait_for_timeout(500);c.click('.stop >> nth=2');c.wait_for_timeout(500);c.fill('[name=t]','מפרץ של בר');c.click('[data-cta]');c.wait_for_timeout(1500)
+        sync(a);tab(a,'home');a.click('[data-a=tab][data-k=route]');a.wait_for_timeout(500);ok(a.get_by_text('מפרץ של בר').count()>0,'יום במסלול שעודכן אצל אחד מופיע אצל השני')
+        a.click('.stop >> nth=2');a.wait_for_timeout(500);a.fill('[name=t]','אלון תיקן');a.click('[data-cta]');a.wait_for_timeout(1500);sync(c);ok(c.get_by_text('אלון תיקן').count()>0,'וגם מי שלא כתב אותו יכול לשנות');c.screenshot(path=out+'/9_route.png');tab(c,'music')
+        c.click('.cards [data-a=react]');c.wait_for_timeout(1200);sync(a);ok(sql("select count(*) from havuyacht.docs where body->>'type'='react'")=='1','תגובה של השני נשמרה');a.screenshot(path=out+'/7_react.png')
+        tab(a,'home');ok('2 על הסיפון' in a.inner_text('.view'),'שניים על הסיפון אצל הראשון');a.screenshot(path=out+'/8_two.png')
+        a.reload();a.wait_for_timeout(2000);ok(a.locator('.tabs').count()==1,'נשארים מחוברים אחרי סגירה');a.goto(u+'?demo');a.wait_for_timeout(1500);ok(a.input_value('[name=code]')=='DEMO','חזרה לדגם, בלי לערבב נתונים')
+        ok(not er,'בלי שגיאות '+str(er));b.close()
+finally:
+    su(f"{B}/pg_ctl -D {D}/db -m immediate stop");shutil.rmtree(D,ignore_errors=True)

@@ -7,6 +7,7 @@ const keep = m => { me = m; try { m ? localStorage.setItem(TKEY, JSON.stringify(
 export const hasSession = () => !!me;
 export const needsCode = () => false;
 export const userId = () => me && me.id;
+export const token = () => me && me.token;
 async function call(a, b = {}) {
   let r, j = null;
   try { r = await fetch(`${CONFIG.url}/rest/v1/rpc/${CONFIG.table}_call`, { method: 'POST', headers: { apikey: CONFIG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ a, t: me ? me.token : null, b }) }); }
