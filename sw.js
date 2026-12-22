@@ -1,0 +1,16 @@
+// פתיחה גם בלי קליטה. בכל העלאה מקדמים את המספר, אחרת הטלפון נשאר בגרסה הישנה.
+// כאן נשמרים רק קבצי האפליקציה. נתונים נשמרים בנפרד, בתוך האפליקציה.
+const V = 'havuyacht-v1';
+const SHELL = ['./', 'manifest.webmanifest', 'css/theme.css', 'css/base.css', 'css/screens.css', 'js/theme.js', 'js/app.js', 'js/model.js', 'js/boat.js', 'js/news.js', 'js/ui.js', 'js/motion.js', 'js/config.js', 'js/error.js', 'js/api.js', 'js/api-demo.js', 'js/api-account.js', 'js/api-group.js', 'js/store.js', 'js/db.js', 'js/crypto.js', 'js/passkey.js', 'js/update.js', 'icons/icon-180.png', 'icons/icon-192.png', 'fonts/assistant-hebrew-400-normal.woff2', 'fonts/assistant-latin-400-normal.woff2', 'fonts/assistant-hebrew-600-normal.woff2', 'fonts/assistant-latin-600-normal.woff2', 'fonts/assistant-hebrew-700-normal.woff2', 'fonts/assistant-latin-700-normal.woff2', 'fonts/assistant-hebrew-800-normal.woff2', 'fonts/assistant-latin-800-normal.woff2'];
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
+// מוחקים רק מטמון של האפליקציה הזאת. כל האפליקציות יושבות באותו אתר וחולקות את אותו אחסון
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('havuyacht-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url), nav = e.request.mode === 'navigate';
+  if (e.request.method !== 'GET' || !u.href.startsWith(self.registration.scope)) return;
+  const key = nav ? './' : u.origin + u.pathname;
+  // רשת קודם, ואחרי ארבע שניות בלי תשובה עוברים לעותק שבמכשיר, כדי שקליטה גרועה לא תשאיר מסך ריק
+  const net = fetch(nav ? u.href : e.request, { cache: 'no-cache' }).then(r => { if (r.ok) { const c = r.clone(); e.waitUntil(caches.open(V).then(x => x.put(key, c))); } return r; });
+  const kept = () => caches.open(V).then(c => c.match(key));
+  e.respondWith(Promise.race([net, new Promise(r => setTimeout(r, 4000)).then(kept).then(r => r || net)]).catch(() => kept().then(r => r || Response.error())));
+});

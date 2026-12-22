@@ -1,0 +1,14 @@
+@font-face{font-family:'assistant';font-weight:400;font-display:swap;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;src:url(../fonts/assistant-hebrew-400-normal.woff2) format('woff2')}
+@font-face{font-family:'assistant';font-weight:400;font-display:swap;unicode-range:U+0000-00FF,U+2013-2014,U+2018-201E,U+2026,U+2212;src:url(../fonts/assistant-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'assistant';font-weight:600;font-display:swap;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;src:url(../fonts/assistant-hebrew-600-normal.woff2) format('woff2')}
+@font-face{font-family:'assistant';font-weight:600;font-display:swap;unicode-range:U+0000-00FF,U+2013-2014,U+2018-201E,U+2026,U+2212;src:url(../fonts/assistant-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'assistant';font-weight:700;font-display:swap;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;src:url(../fonts/assistant-hebrew-700-normal.woff2) format('woff2')}
+@font-face{font-family:'assistant';font-weight:700;font-display:swap;unicode-range:U+0000-00FF,U+2013-2014,U+2018-201E,U+2026,U+2212;src:url(../fonts/assistant-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'assistant';font-weight:800;font-display:swap;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F;src:url(../fonts/assistant-hebrew-800-normal.woff2) format('woff2')}
+@font-face{font-family:'assistant';font-weight:800;font-display:swap;unicode-range:U+0000-00FF,U+2013-2014,U+2018-201E,U+2026,U+2212;src:url(../fonts/assistant-latin-800-normal.woff2) format('woff2')}
+/* זמני עד שיחת העיצוב. השפה החזותית של האפליקציה. הערכים כאן ניטרליים בכוונה: מחליפים את כולם במה שננעל בקנבס.
+   אפליקציה שעולה עם הערכים האלה נראית כמו שלד, וזה כישלון. */
+:root{
+  --bg:#EEF5F6;--card:#FFFFFF;--line:#D3E3E6;--ink:#08323C;--mut:#48676F;--acc:#0A7488;--on-acc:#FFFFFF;--bad:#B3331F;--bad-bg:#FBE6E0;
+  --f-body:'assistant',system-ui,-apple-system,Arial,sans-serif;--f-head:var(--f-body);--h1:32px;--r:14px;--gap:14px;--pad:18px;color-scheme:light;--hot:#FF6B4A;--sun:#FFC54A}
+[data-theme=night]{--bg:#062A33;--card:#0D3B46;--line:#1E5562;--ink:#EAF6F8;--mut:#A3C4CB;--acc:#7FD6E4;--on-acc:#062A33;--bad:#FFAE9C;--bad-bg:#4A2620;color-scheme:dark}

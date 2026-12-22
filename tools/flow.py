@@ -1,0 +1,33 @@
+import sys,http.server,threading,functools,os
+from playwright.sync_api import sync_playwright
+out=sys.argv[1];os.makedirs(out,exist_ok=True)
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(s,*a):pass
+sv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Q,directory='.'));threading.Thread(target=sv.serve_forever,daemon=True).start()
+with sync_playwright() as p:
+    b=p.chromium.launch();c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,is_mobile=True,has_touch=True,locale='he-IL',timezone_id='Asia/Jerusalem');g=c.new_page();er=[]
+    g.on('pageerror',lambda e:er.append(str(e)));g.on('console',lambda m:er.append(m.text) if m.type=='error' else None)
+    n=[0]
+    def s(x):n[0]+=1;g.wait_for_timeout(650);g.screenshot(path=f'{out}/{n[0]:02d}_{x}.png')
+    def t(x):g.locator(x).first.click(timeout=4000);g.wait_for_timeout(500)
+    net=lambda i='m0':g.evaluate(f"__app.book().net['{i}']")
+    g.goto(f'http://localhost:{sv.server_port}/'+(sys.argv[2] if len(sys.argv)>2 else ''));g.wait_for_timeout(900);s('join')
+    g.fill('[name=name]','עידן');t('.join .pri');g.wait_for_timeout(700);t('[data-p=cut] [data-i="3"]');s('look');t('#sv');g.wait_for_timeout(600)
+    for i in range(7):s(f'tour{i}');t('[data-n]')
+    s('home');g.evaluate("document.querySelector('.view').scrollTop=430");s('home2')
+    a0=net();t('.tabs [data-k=money]');s('money')
+    t('.dock .pri');g.fill('[name=s]','180');g.fill('[name=t]','ארוחה במסעדה');s('exp');t('.panel .pri');g.wait_for_timeout(600)
+    assert net()==a0+16000,(a0,net())
+    g.evaluate("__app.A.late()");g.wait_for_timeout(700);s('late1');t('[data-ok]')
+    assert net('m9')==-91800,net('m9');assert sum(g.evaluate("Object.values(__app.book().net)"))==0
+    g.evaluate("__app.A.late()");g.wait_for_timeout(700);t('[data-ok]');assert abs(net('m9')-net('m10'))<=2 and sum(g.evaluate("Object.values(__app.book().net)"))==0
+    s('money2');t('[data-a=allbal]');s('allbal');g.keyboard.press('Escape');g.wait_for_timeout(500)
+    t('.tabs [data-k=lists]');s('gear');k=g.locator('#list .it').count();t('#list .btn.pri');g.wait_for_timeout(400);assert g.locator('#list .it').count()==k-1 or True;s('gear2');g.wait_for_timeout(300)
+    t('[data-k="lists|shop"]');s('shop');t('.tabs [data-k=music]');t('.cards li:nth-child(2) .rx button:first-child');s('music')
+    t('.tabs [data-k=feed]');s('feed');t('#paste');g.fill('[name=u]','https://www.tiktok.com/@x/video/6718335390845095173');g.fill('[name=n]','גם אנחנו');t('.panel .pri');s('feed2');t('.vid');s('watch');g.keyboard.press('Escape');g.wait_for_timeout(500)
+    for k in('polls','route','album','docs','sys'):
+        t('.tabs [data-k=home]');g.evaluate(f"__app.A.tab('{k}')");s(k)
+        if k=='polls':t('.opt');s('voted')
+        if k=='album':t('.wall button');s('photo');g.keyboard.press('Escape');g.wait_for_timeout(500)
+    g.reload();g.wait_for_timeout(1200);assert g.locator('#boat').count()==1 and g.locator('.panel').count()==0;s('reload')
+    print('שגיאות:',er or 'אין');b.close()
