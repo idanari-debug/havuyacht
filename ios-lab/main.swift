@@ -13,7 +13,7 @@ let rounds = [
   Round(name: "insta-default", net: "insta", ids: insta, open: false),
   Round(name: "insta-open", net: "insta", ids: insta, open: true)
 ]
-let hold = 16.0
+let hold = 32.0
 
 // רץ בכל מסגרת: מדווח על מצב הסרטון, ובאינסטגרם גם מפעיל אותו
 let probe = """
@@ -25,7 +25,7 @@ let probe = """
       vs.forEach(v => { if (v.paused || v.muted) { v.muted = false; const p = v.play(); p && p.catch(e => { err = e.name; }); } });
     }
     webkit.messageHandlers.log.postMessage({ host: location.host, path: location.pathname.slice(0, 50), top: window === top, title: document.title.slice(0, 60), err,
-      text: vs.length || window === top ? '' : (document.body ? document.body.innerText.slice(0, 120) : ''),
+      text: vs.length || window === top ? '' : (document.body ? document.body.innerText.slice(0, 120) + ' | ' + [...document.querySelectorAll('[role=button],button,a[class],[class*=lay],[class*=ideo]')].slice(0, 12).map(e => e.tagName + '.' + String(e.className.baseVal || e.className).slice(0, 30) + '#' + (e.getAttribute('aria-label') || '')).join(' ') : ''),
       v: vs.map(v => ({ muted: v.muted, vol: v.volume, paused: v.paused, t: +v.currentTime.toFixed(1), audio: v.webkitAudioDecodedByteCount || 0, w: v.videoWidth })) });
   }, 1000); })();
 """
@@ -60,7 +60,7 @@ final class VC: UIViewController, WKScriptMessageHandler {
     let w = WKWebView(frame: view.bounds, configuration: c); w.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     view.addSubview(w); web = w
     w.loadHTMLString(page(r), baseURL: URL(string: "https://idanari-debug.github.io/havuyacht/"))
-    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.next() }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.next() }
   }
   func next() {
     let r = rounds[n]
