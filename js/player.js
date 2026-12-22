@@ -40,7 +40,7 @@ export function createPlayer(root, { onState = () => {}, frame = FRAME, settle =
   }
   const fail = () => { const el = cur; if (!el) return; off(); cur = el; el.setAttribute('data-on', ''); set('error'); };
   // אם האייפון בכל זאת חוסם קול, מנגנים מושתק ומחכים לנגיעה, ולא נתקעים על מסך שחור
-  const run = () => { const el = cur; V.play().catch(e => { if (cur !== el || e.name === 'AbortError') return; V.muted = true; V.play().then(() => { if (cur === el) set('cover'); }).catch(() => { if (cur === el) set('cover'); }); }); };
+  const run = () => { const el = cur; V.play().catch(e => { if (cur !== el || box !== V || e.name === 'AbortError') return; if (e.name === 'NotSupportedError') return fail(); const wait = () => { if (cur === el && box === V) set('cover'); }; V.muted = true; V.play().then(wait, wait); }); };
   // הנבחר הוא הכרטיס שהכי קרוב למרכז, ורק אם רוב הסרטון נראה
   const pick = () => { if (dead || held || document.hidden) return off(); const r = root.getBoundingClientRect(), mid = r.top + r.height / 2; let best = null, d = 1e9; for (const [el, v] of seen) { if (!el.isConnected) { io.unobserve(el); seen.delete(el); continue; } if (v < .55) continue; const b = el.getBoundingClientRect(), x = Math.abs(b.top + b.height / 2 - mid); if (x < d) { d = x; best = el; } } if (best) on(best); else off(); };
   const io = new IntersectionObserver(es => { es.forEach(e => { seen.set(e.target, e.intersectionRatio); if (e.target === cur && e.intersectionRatio < .5) off(); }); clearTimeout(timer); timer = setTimeout(pick, settle); }, { root, threshold: [0, .25, .5, .55, .75, 1] });
