@@ -29,4 +29,6 @@ with sync_playwright() as p:
     g.evaluate("P.stop()");ok(n()==0,'חלון נפתח: שקט');g.evaluate("P.resume()");g.wait_for_timeout(400);ok(v()=={'on':True,'snd':True},'נסגר: חוזר עם קול')
     h=lambda x:g.evaluate("x=>{Object.defineProperty(document,'hidden',{value:x,configurable:true});document.dispatchEvent(new Event('visibilitychange'))}",x)
     h(True);ok(n()==0,'יציאה מהאפליקציה: שקט');h(False);g.wait_for_timeout(500);ok(n()==1,'חזרה: ממשיך')
+    g.evaluate("r.insertAdjacentHTML('beforeend','<div style=\"height:640px;margin:20px\" data-src=\"outside\" data-vid=\"x\"></div><div style=\"height:640px;margin:20px\" data-src=\"file\" data-vid=\"/missing.webm\"></div>');P.refresh()")
+    to(15);ok(st()=='outside' and n()==0,'סרטון חיצוני: כרטיס בלי נגן');to(16);ok(st()=='error' and n()==0,'קובץ שלא נטען: עובר לכרטיס הסבר, לא נתקע');to(1);ok(v()=={'on':True,'snd':True},'והבא אחריו מתנגן כרגיל')
     g.evaluate("window.VV=document.querySelector('video');document.body.innerHTML='<p>מסך אחר'");g.wait_for_timeout(400);ok(n()==0 and g.evaluate("!VV||VV.paused"),'מעבר למסך אחר: שקט');ok(not er,'בלי שגיאות '+str(er));b.close()
