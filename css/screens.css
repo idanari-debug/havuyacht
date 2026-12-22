@@ -149,3 +149,5 @@ li.got .tapme{display:none!important}
 .prog{height:5px}.filt{padding:6px 18px;gap:7px}.filt button{border-width:1px;font-weight:600}.filt em{font-weight:400}.filt button{flex:0 1 auto;padding:0 13px}
 .tick .ic{width:28px;height:28px;border:2px solid #8FA9B0}.tick2 small{font-weight:600}
 .row{min-height:64px}.row b{font-size:17px;font-weight:700}.row small{font-size:14px}.card>small{line-height:1.45}.card>small+small{margin-top:-6px}
+/* חלון ספוטיפיי */
+#sp,#sp form{display:grid;gap:14px;justify-items:stretch}#sp p,#sp h3,#sp ul{margin:0}#sp .btn{text-align:center}#sp a.bodyb{color:inherit;text-decoration:none}#sp .err[hidden]{display:none}

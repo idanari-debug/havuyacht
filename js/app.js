@@ -9,6 +9,7 @@ import { sea } from './sea.js';
 import { scene, MINI, chart, STEP, poster, sleeve } from './scenes.js';
 import { thing, pict, IDEAS, ICONS } from './things.js';
 import * as music from './music.js';
+import * as spot from './spotify.js';
 import { createPlayer, still, fit } from './player.js';
 import { logo } from './logo.js';
 import { intro } from './intro.js';
@@ -341,6 +342,25 @@ const news = l => sheet(`<h2>מה חדש</h2>${l.map(n => `<section class="card"
 const two = k => k.split('|'), chip = v => root.querySelector(`[data-chip="${v}"]`);
 // "עליי": הכפתור הופך לדמות שלי, ורק אז השורה עוברת הלאה
 const took = async b => { if (!b) return; b.disabled = true; const w = b.closest('.it'), box = b.closest('.yn') || b; box.innerHTML = face(person(me()).look, 44); box.className = 'mebtn'; const l = tab === 'lists' && F.lf[F.lists] !== 'all'; await play(box.firstChild, [{ transform: 'scale(.3) rotate(-20deg)' }, { transform: 'scale(1.180)', offset: .6 }, { transform: 'none' }], { ms: 420 }); await new Promise(r => setTimeout(r, 160)); if (tab === 'home' || l) await leave(w, l ? chip('mine') : null); };
+// ספוטיפיי: מחברים פעם אחת, ומשם הכל לבד. החיבור נפתח בספארי, והחלון כאן מתעדכן כשחוזרים
+function spotSheet() {
+  const load = '<h2>הפלייליסט בספוטיפיי</h2><div id="sp"><p class="mut">בודק…</p></div>'; let st = null, going = false;
+  const day = d => new Date(d).toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
+  sheet(load, p => {
+    const box = $('#sp', p), draw = h => { box.innerHTML = h; }, err = m => { const e = $('.err', box); if (e) { e.hidden = false; e.textContent = m; } };
+    const start = async client => { const b = $('button.pri', box); b.disabled = true; try { const r = await spot.call('start', client ? { client } : {}); if (!/^https:\/\/accounts\.spotify\.com\//.test(r.url)) throw new Error('משהו לא הצליח'); going = true; draw(`<p class="mut">עכשיו מאשרים בספוטיפיי, עם חשבון הפרימיום, וחוזרים לכאן.</p><a class="btn pri" href="${esc(r.url)}" target="_blank" rel="noopener">לאשר בספוטיפיי</a><p class="hint">האישור תקף לרבע שעה.</p>`); } catch (e) { b.disabled = false; err(e.message); } };
+    const show = () => {
+      const url = plLink('spotify'), mineS = st.by === me(), soon = st.linked && new Date(st.until) - Date.now() < 21 * 864e5;
+      if (!st.linked) { draw(`<p class="mut">חבר אחד עם פרימיום מחבר פעם אחת. מאותו רגע כל שיר שנוסף כאן נכנס לפלייליסט לבד.</p><form>${inp('c', 'המזהה מספוטיפיי', '', 'required dir="ltr" autocapitalize="off" spellcheck="false"')}<p class="err" hidden></p><button class="btn pri">להמשיך</button></form>${url ? `<a class="btn" href="${esc(url)}" target="_blank" rel="noopener noreferrer">לפתוח את הפלייליסט</a>` : ''}<button class="btn" data-man>${url ? 'השירים שעוד לא בפלייליסט' : 'להדביק קישור לפלייליסט קיים'}</button>`); $('form', box).onsubmit = e => { e.preventDefault(); start(e.target.c.value.trim()); }; $('[data-man]', box).onclick = async () => { await closeSheet(); A.plist('spotify', true); }; return; }
+      const l = plMiss('spotify');
+      draw(`<a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener noreferrer">לפתוח את הפלייליסט</a>${st.broken || soon ? `<p class="note bad">${st.broken ? 'החיבור לספוטיפיי פג, ושירים חדשים לא נכנסים.' : `החיבור תקף עד ${day(st.until)}.`} ${mineS ? '' : `${nm(st.by)} צריך לחדש אותו מכאן.`}</p>` : '<p class="hint">שירים נכנסים ויוצאים לבד, לפי הרשימה כאן.</p>'}<p class="err" hidden></p>${mineS && (st.broken || soon) ? '<button class="btn" data-re>לחדש את החיבור</button>' : ''}${l.length ? `<h3>עוד לא בפלייליסט</h3><ul class="rows">${l.map(s => `<li class="it"><a class="bodyb pc" href="${esc(PL.spotify.of(s))}" target="_blank" rel="noopener noreferrer">${s.art ? pica(s.art) : ''}<span><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></span></a><button class="btn sm" data-in="${s.id}">הוספתי</button></li>`).join('')}</ul><p class="hint">שיר שנשאר כאן יותר מדקה לא נמצא בספוטיפיי. אפשר להוסיף אותו ביד.</p>` : ''}`);
+      const re = $('[data-re]', box); if (re) { re.classList.add('pri'); re.onclick = () => start(); }
+      box.querySelectorAll('[data-in]').forEach(b => b.onclick = async () => { b.disabled = true; await add({ type: 'inpl', of: b.dataset.in, app: 'spotify' }); show(); });
+    };
+    const check = async () => { try { const was = st; st = await spot.call('status'); if (!p.isConnected) return; if (going && st.linked && !st.broken && (!was || was.until !== st.until)) { going = false; toast('ספוטיפיי מחובר'); await store.sync(); show(); await spot.push(); if (p.isConnected) show(); } else if (!going) { if (st.linked && !st.broken && plMiss('spotify').length) spot.push().then(() => p.isConnected && !going && show()); show(); } } catch (e) { if (!going) draw(`<p class="err">${esc(e.message)}</p>`); } };
+    check(); const vis = () => { if (!p.isConnected) return document.removeEventListener('visibilitychange', vis); if (!document.hidden && going) check(); }; document.addEventListener('visibilitychange', vis);
+  });
+}
 const A = {
   tab(k) { music.stop(); if (k === 'feed') { F.fv = 'grid'; gridY = 0; } tab = k; render(true); }, goto(k) { const [t, f] = two(k); tab = t; F.lists = f; render(true); }, soon(k) { toast(k); }, async move() { try { await navigator.clipboard.writeText(api.moveLink()); toast('הועתק. לשמור במקום פרטי ולא לשלוח לאף אחד'); } catch (e) { toast('ההעתקה לא הצליחה'); } },
   pick(k, b) { const [a, v] = two(k); F[a] = v; render(true); const n = root.querySelector(`[data-a=pick][data-k="${k}"]`); if (b && n && !n.closest('.fcat')) play(n, [{ transform: 'scale(.88)' }, { transform: 'none' }], { ease: 'spring' }); },
@@ -376,7 +396,7 @@ const A = {
   async offerYes(i, b) { const o = store.get(i), g = o && store.get(o.of); if (!g) return; if (!free(g)) return toast('מישהו הקדים אותך'); await took(b); await add({ type: 'claim', of: g.id, st: 'doing' }); toast('עליך: ' + g.title); },
   async offerNo(i, b) { const o = store.get(i), g = store.get(o.of); if (b && tab === 'home') await leave(b.closest('.it')); const id = await add({ type: 'pass', of: i }); toast(`${g.title} נשאר פתוח לכולם`, () => store.remove(id)); },
   async fake() { const g = L('task').filter(x => free(x) && !pending(x))[0], from = others()[0][0], k = g ? g.id : await add({ type: 'task', title: 'להזמין מונית מהמרינה', need: 1, due: null, by: from }); await add({ type: 'offer', of: k, to: me(), by: from }); tab = 'home'; render(true); $('.view').scrollTop = 0; notify(); },
-  plist(a) { const P = PL[a], url = plLink(a), draw = p => { const l = plMiss(a); $('#pm', p).innerHTML = l.length ? `<h3>עוד לא בפלייליסט</h3><ul class="rows">${l.map(s => `<li class="it"><a class="bodyb pc" href="${esc(P.of(s))}" target="_blank" rel="noopener noreferrer">${s.art ? pica(s.art) : ''}<span><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></span></a><button class="btn sm" data-in="${s.id}">הוספתי</button></li>`).join('')}</ul><p class="hint">לחיצה על השיר פותחת אותו ב${P.n}. מוסיפים שם לפלייליסט, חוזרים ולוחצים "הוספתי".</p>` : '<p class="hint">כל השירים כבר בפלייליסט.</p>'; };
+  plist(a, manual) { if (a === 'spotify' && music.canSearch() && manual !== true) return spotSheet(); const P = PL[a], url = plLink(a), draw = p => { const l = plMiss(a); $('#pm', p).innerHTML = l.length ? `<h3>עוד לא בפלייליסט</h3><ul class="rows">${l.map(s => `<li class="it"><a class="bodyb pc" href="${esc(P.of(s))}" target="_blank" rel="noopener noreferrer">${s.art ? pica(s.art) : ''}<span><b>${esc(s.title)}</b><small>${esc(s.artist)}</small></span></a><button class="btn sm" data-in="${s.id}">הוספתי</button></li>`).join('')}</ul><p class="hint">לחיצה על השיר פותחת אותו ב${P.n}. מוסיפים שם לפלייליסט, חוזרים ולוחצים "הוספתי".</p>` : '<p class="hint">כל השירים כבר בפלייליסט.</p>'; };
     if (!url) return form(`הפלייליסט ב${P.n}`, `<p class="mut">מי שיש לו ${P.n} פותח שם פלייליסט משותף ומדביק כאן את הקישור. עושים את זה פעם אחת, ומאותו רגע הוא נפתח מכאן לכולם.</p>` + inp('u', 'הקישור לפלייליסט', '', 'required inputmode="url" dir="ltr"'), 'לחבר', async f => { const u = f.get('u').trim(); if (!P.re.test(u)) return `זה לא קישור של ${P.n}`; await add({ type: 'plist', app: a, url: u }); toast('הפלייליסט מחובר'); });
     sheet(`<h2>הפלייליסט ב${P.n}</h2><a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener noreferrer">לפתוח את הפלייליסט</a><div id="pm"></div>`, p => { draw(p); $('#pm', p).onclick = async e => { const b = e.target.closest('[data-in]'); if (!b) return; b.disabled = true; await add({ type: 'inpl', of: b.dataset.in, app: a }); draw(p); }; }); },
   toRoute(k) { const g = store.get(k); sheet(`<h2>לאיזה יום?</h2><p class="mut">${esc(g.note || 'הסרטון הזה')}</p><ul class="rows">${stops().map(d => `<li><button class="row" data-d="${d.id}"><b>${day(d.n).w} ${day(d.n).d}</b><small>${esc(d.title || 'עוד פתוח')}</small></button></li>`).join('')}</ul>`, p => { p.onclick = async e => { const b = e.target.closest('[data-d]'); if (!b) return; const d = dayOf(b.dataset.d), was = d.title, t = (g.note || 'המלצה מהפיד').slice(0, 60); await closeSheet(); await setDay(d.n, (was ? was + ', ' + t : t).slice(0, 120)); toast(`נכנס ליום ${day(d.n).w}`, () => setDay(d.n, was)); }; }); },
@@ -427,5 +447,5 @@ async function boot() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && screen === 'main') store.sync(); });
 setInterval(() => { if (!DEMO && !document.hidden && screen === 'main' && S.online) store.sync(); }, 20000);
 addEventListener('online', () => store.sync()); addEventListener('offline', () => { S.online = false; if (screen === 'main') render(); });
-if (!DEMO || !window.__one) watchUpdates(busy); boot();
+spot.watch(); if (!DEMO || !window.__one) watchUpdates(busy); boot();
 if (DEMO) window.__app = { store, A, api, M, book };
