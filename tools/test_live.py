@@ -33,7 +33,7 @@ try:
         def tab(g,k):g.click(f'.tabs [data-k={k}]');g.wait_for_timeout(500)
         def sync(g):g.evaluate("document.dispatchEvent(new Event('visibilitychange'))");g.wait_for_timeout(1500)
         z=phone('זר','WRONGCODE123');ok(z.get_by_text('קוד ההזמנה לא נכון').count()>0,'קוד שגוי נדחה')
-        a=phone('אלון');intro(a);a.screenshot(path=out+'/1_home.png');print(a.inner_text('.view')[:120]);ok('על הסיפון' in a.inner_text('.view') ,'ראשון על הסיפון')
+        a=phone('אלון');intro(a);a.screenshot(path=out+'/1_home.png');ok(a.get_by_role('button',name='אלון').count()>0,'ראשון על הסיפון')
         for k in('money','lists','music','feed','home'):tab(a,k);a.screenshot(path=f'{out}/2_{k}.png')
         for k in('polls','route','album','docs','sys'):
             tab(a,'home');x=a.locator(f'[data-a=tab][data-k={k}]')
@@ -45,7 +45,7 @@ try:
         sync(a);tab(a,'home');a.click('[data-a=tab][data-k=route]');a.wait_for_timeout(500);ok(a.get_by_text('מפרץ של בר').count()>0,'יום במסלול שעודכן אצל אחד מופיע אצל השני')
         a.click('.stop >> nth=2');a.wait_for_timeout(500);a.fill('[name=t]','אלון תיקן');a.click('[data-cta]');a.wait_for_timeout(1500);sync(c);ok(c.get_by_text('אלון תיקן').count()>0,'וגם מי שלא כתב אותו יכול לשנות');c.screenshot(path=out+'/9_route.png');tab(c,'music')
         c.click('.cards [data-a=react]');c.wait_for_timeout(1200);sync(a);ok(sql("select count(*) from havuyacht.docs where body->>'type'='react'")=='1','תגובה של השני נשמרה');a.screenshot(path=out+'/7_react.png')
-        tab(a,'home');ok('2 על הסיפון' in a.inner_text('.view'),'שניים על הסיפון אצל הראשון');a.screenshot(path=out+'/8_two.png')
+        tab(a,'home');ok(a.get_by_role('button',name='בר',exact=True).count()>0,'שניים על הסיפון אצל הראשון');a.screenshot(path=out+'/8_two.png')
         a.reload();a.wait_for_timeout(2000);ok(a.locator('.tabs').count()==1,'נשארים מחוברים אחרי סגירה');a.goto(u+'?demo');a.wait_for_timeout(1500);ok(a.input_value('[name=code]')=='DEMO','חזרה לדגם, בלי לערבב נתונים')
         ok(not er,'בלי שגיאות '+str(er));b.close()
 finally:
