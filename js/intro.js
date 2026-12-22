@@ -38,3 +38,12 @@ export async function intro(root, hero, sea) {
     root.classList.remove('intro', 'up'); if (sea) { sea.rise(0); sea.frame(0); } hold(-1);
   }
 }
+
+// מישהו הצטרף כשהאפליקציה פתוחה: נופל לסיפון כמו בפתיחה, והסירה מגיבה
+export function land(hero, ids) {
+  if (!ids.length || calm()) return; const box = hero.querySelector('#boat'); hold(1); const tl = gsap.timeline(), was = [];
+  ids.forEach((id, i) => { const g = [...box.querySelectorAll('.prs')].find(e => e.dataset.k === id), f = g && g.querySelector('.fg'); if (!f) return; was.push([f, f.getAttribute('transform'), f.getAttribute('style')]); const t = .15 + i * .2;
+    tl.fromTo(f, { scale: 5.5, rotation: 150, opacity: 0, transformOrigin: '50% 45%' }, { scale: 1, rotation: 0, opacity: 1, duration: .42, ease: 'power2.in' }, t).to(f, { scaleX: 1.22, scaleY: .8, duration: .07 }, t + .42).to(f, { scaleX: 1, scaleY: 1, duration: .5, ease: 'elastic.out(1.1,.4)' }, t + .49).to(box, { scale: .985, duration: .07 }, t + .42).to(box, { scale: 1, duration: .18 }, t + .49); });
+  const done = () => { if (!was) return; tl.kill(); for (const [e, a, y] of was.splice(0)) for (const [n, v] of [['transform', a], ['style', y]]) v === null ? e.removeAttribute(n) : e.setAttribute(n, v); gsap.set(box, { clearProps: 'transform' }); hold(-1); };
+  tl.eventCallback('onComplete', done);
+}

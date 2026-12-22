@@ -1,6 +1,6 @@
 // פתיחה גם בלי קליטה. בכל העלאה מקדמים את המספר, אחרת הטלפון נשאר בגרסה הישנה.
 // כאן נשמרים רק קבצי האפליקציה. נתונים נשמרים בנפרד, בתוך האפליקציה.
-const V = 'havuyacht-v20';
+const V = 'havuyacht-v21';
 const SHELL = ['./', 'manifest.webmanifest', 'css/theme.css', 'css/base.css', 'css/screens.css', 'js/theme.js', 'js/app.js', 'js/model.js', 'js/boat.js', 'js/logo.js', 'js/intro.js', 'js/people.js', 'js/sea.js', 'js/scenes.js', 'js/things.js', 'lib/gsap.js', 'js/news.js', 'js/player.js', 'js/music.js', 'js/spotify.js', 'js/resolve.js', 'js/ui.js', 'js/motion.js', 'js/config.js', 'js/error.js', 'js/api.js', 'js/api-demo.js', 'js/api-account.js', 'js/api-group.js', 'js/store.js', 'js/db.js', 'js/crypto.js', 'js/passkey.js', 'js/update.js', 'icons/icon-180.png', 'icons/icon-192.png', 'fonts/assistant-hebrew-400-normal.woff2', 'fonts/assistant-latin-400-normal.woff2', 'fonts/assistant-hebrew-600-normal.woff2', 'fonts/assistant-latin-600-normal.woff2', 'fonts/assistant-hebrew-700-normal.woff2', 'fonts/assistant-latin-700-normal.woff2', 'fonts/assistant-hebrew-800-normal.woff2', 'fonts/assistant-latin-800-normal.woff2'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 // מוחקים רק מטמון של האפליקציה הזאת. כל האפליקציות יושבות באותו אתר וחולקות את אותו אחסון

@@ -21,10 +21,12 @@ export async function join(code, name) { const j = await call('join', { code: co
 // קישור אישי למעבר בין מכשירים. מי שמחזיק בו נכנס בשם החבר, ולכן הוא סודי כמו סיסמה
 export const moveLink = () => location.origin + location.pathname + '?live#m=' + btoa(JSON.stringify([me.id, me.token]));
 export async function acceptMove(hash) { const [id, token] = JSON.parse(atob(hash)); const was = me; me = { id, token }; try { const j = await call('me'); keep({ id, token, name: j.name }); } catch (e) { me = was; throw e; } }
-export async function signOut() { keep(null); }
-export let members = [];
+export async function signOut() { keep(null); members = []; try { localStorage.removeItem(MKEY); } catch (e) {} }
+// שמות החברים נשמרים גם במכשיר, כדי שהפתיחה תדע מיד מי על הסיפון, גם בלי קליטה
+const MKEY = CONFIG.id + '.crew'; let mem = []; try { mem = (me && JSON.parse(localStorage.getItem(MKEY))) || []; } catch (e) {}
+export let members = mem;
 export async function listDocs() {
   const out = [];
-  for (let off = 0; ; off += 1000) { const j = await call('list', { off }); members = j.members; out.push(...j.docs); if (j.docs.length < 1000) return out; }
+  for (let off = 0; ; off += 1000) { const j = await call('list', { off }); members = j.members; try { localStorage.setItem(MKEY, JSON.stringify(members)); } catch (e) {} out.push(...j.docs); if (j.docs.length < 1000) return out; }
 }
 export async function upsertDocs(rows) { return call('put', { rows }); }
