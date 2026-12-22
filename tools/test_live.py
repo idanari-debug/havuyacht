@@ -36,7 +36,7 @@ try:
         z=phone('זר','WRONGCODE123');ok(z.get_by_text('קוד ההזמנה לא נכון').count()>0,'קוד שגוי נדחה')
         a=phone('אלון');intro(a);a.screenshot(path=out+'/1_home.png');ok(a.get_by_role('button',name='אלון').count()>0,'ראשון על הסיפון')
         for k in('money','lists','music','feed','home'):tab(a,k);a.screenshot(path=f'{out}/2_{k}.png')
-        for k in('polls','route','album','docs','sys'):
+        for k in('polls','album','docs','sys'):
             tab(a,'home');x=a.locator(f'[data-a=tab][data-k={k}]')
             if x.count():x.first.click();a.wait_for_timeout(500);a.screenshot(path=f'{out}/3_{k}.png')
         tab(a,'music');a.click('[data-a=edit][data-k=song]');a.wait_for_timeout(500);a.fill('[name=t]','שיר');a.wait_for_timeout(1000);a.screenshot(path=out+'/4_search.png');a.evaluate("()=>{window.PA=[];const o=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!PA.includes(this))PA.push(this);return o.call(this)}}");on=lambda:a.evaluate("PA.some(x=>!x.paused)")
@@ -48,9 +48,9 @@ try:
         a.click('[data-a=plist][data-k=apple]');a.wait_for_timeout(500);a.fill('[name=u]','https://example.com/x');a.click('form .btn.pri');a.wait_for_timeout(400);ok(a.get_by_text('זה לא קישור של').count()>0,'קישור זר נדחה');a.screenshot(path=out+'/6b_link.png');a.fill('[name=u]','https://music.apple.com/il/playlist/x/pl.u-1');a.click('form .btn.pri');a.wait_for_timeout(1500)
         a.click('[data-a=plist][data-k=apple]');a.wait_for_timeout(500);a.screenshot(path=out+'/6c_plist.png');ok(a.locator('#pm [data-in]').count()==1,'השיר מחכה לפלייליסט');a.click('#pm [data-in]');a.wait_for_timeout(900);ok(a.get_by_text('כל השירים כבר בפלייליסט').count()>0,'סומן כנוסף');a.evaluate("document.querySelector('.scrim').click()");a.wait_for_timeout(900)
         c=phone('בר');intro(c);tab(c,'music');ok(c.get_by_text('שיר בדיקה').count()>0,'חבר שני רואה את השיר')
-        tab(c,'home');c.click('[data-a=tab][data-k=route]');c.wait_for_timeout(500);c.click('.stop >> nth=2');c.wait_for_timeout(500);c.fill('[name=t]','מפרץ של בר');c.click('[data-cta]');c.wait_for_timeout(1500)
-        sync(a);tab(a,'home');a.click('[data-a=tab][data-k=route]');a.wait_for_timeout(500);ok(a.get_by_text('מפרץ של בר').count()>0,'יום במסלול שעודכן אצל אחד מופיע אצל השני')
-        a.click('.stop >> nth=2');a.wait_for_timeout(500);a.fill('[name=t]','אלון תיקן');a.click('[data-cta]');a.wait_for_timeout(1500);sync(c);ok(c.get_by_text('אלון תיקן').count()>0,'וגם מי שלא כתב אותו יכול לשנות');c.screenshot(path=out+'/9_route.png');tab(c,'music')
+        tab(c,'home');ok(c.locator('.quad button').count()==2,'בלי מסלול, ואיסוף פרטים לא מוצג לפני שיש הצפנה');sql("insert into havuyacht.docs(id,grp,member,body) select gen_random_uuid(),grp,id,'{\"type\":\"day\",\"n\":2,\"title\":\"ישן\"}'::jsonb from havuyacht.members limit 1")
+        sync(a);tab(a,'home');ok(a.locator('#boat').count()==1,'יום ישן במסלול לא מפריע')
+        tab(c,'music')
         c.click('.cards [data-a=react]');c.wait_for_timeout(1200);sync(a);ok(sql("select count(*) from havuyacht.docs where body->>'type'='react'")=='1','תגובה של השני נשמרה');a.screenshot(path=out+'/7_react.png')
         tab(a,'home');ok(a.get_by_role('button',name='בר',exact=True).count()>0,'שניים על הסיפון אצל הראשון');a.screenshot(path=out+'/8_two.png')
         mv=a.evaluate("async()=>(await import('/js/api-group.js')).moveLink()");h=b.new_context(viewport={'width':390,'height':844},service_workers='block');h.route('**/rest/v1/rpc/**',rpc);k=h.new_page();k.goto(u);k.wait_for_selector('[name=code]');ok(k.input_value('[name=code]')=='DEMO','סמל ישן נפתח על הדגם');k.fill('[name=code]','DEMO'+mv);k.wait_for_selector('.tabs',timeout=20000);k.wait_for_timeout(4500);k.keyboard.press('Escape');k.wait_for_timeout(900);tab(k,'music');ok(k.get_by_text('שיר בדיקה').count()>0 and sql("select count(*) from havuyacht.members")=='2','הדבקה בסמל הישן: אותו משתמש, באפליקציה האמיתית');k.goto(u);k.wait_for_selector('.tabs',timeout=20000);k.wait_for_timeout(4500);tab(k,'music');ok(k.get_by_text('שיר בדיקה').count()>0,'ובפתיחה הבאה מהסמל נשארים בפנים')

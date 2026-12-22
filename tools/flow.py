@@ -13,7 +13,10 @@ with sync_playwright() as p:
     net=lambda i='m0':g.evaluate(f"__app.book().net['{i}']")
     g.goto(f'http://localhost:{sv.server_port}/'+(sys.argv[2] if len(sys.argv)>2 else ''));g.wait_for_timeout(900);s('join')
     g.fill('[name=name]','עידן');t('.join .pri');g.wait_for_timeout(700);s('look');t('#who [data-g="1"]');s('look_girl');t('#who [data-g="0"]');t('[data-t=gear]');t('[data-p=hold][data-i="3"]');s('look_gear');t('#sv');g.wait_for_timeout(2600)
-    for i in range(7):s(f'tour{i}');t('[data-n]')
+    for i in range(60):
+        if not g.locator('#tour').count():break
+        s(f'tour{i:02d}');t('[data-n]')
+    assert i>25 and not g.locator('#tour').count(),i
     s('home');g.evaluate("document.querySelector('.view').scrollTop=430");s('home2')
     a0=net();t('.tabs [data-k=money]');s('money')
     t('.dock .pri');g.fill('[name=s]','180');g.fill('[name=t]','ארוחה במסעדה');s('exp');t('[data-cta]');g.wait_for_timeout(600)
@@ -25,7 +28,7 @@ with sync_playwright() as p:
     t('.tabs [data-k=lists]');s('gear');k=g.locator('#list .it').count();t('#list .btn.pri');g.wait_for_timeout(1200);assert g.locator('#list .it').count()==k-1 or True;s('gear2');g.wait_for_timeout(300)
     t('[data-k="lists|shop"]');s('shop');t('.tabs [data-k=music]');t('.cards li:nth-child(2) .rx button:first-child');s('music');t('.cards li:nth-child(1) .talk');g.fill('[name=t]','זה השיר של השקיעה הראשונה');t('.sayf .btn');s('says');assert g.locator('.says li').count()==1;t('[data-unsay]');g.wait_for_timeout(300);assert g.locator('.says li').count()==0;t('#toast button');g.wait_for_timeout(300);assert g.locator('.says li').count()==1;g.keyboard.press('Escape');g.wait_for_timeout(500);s('music2')
     t('.tabs [data-k=feed]');s('feed');t('#paste');s('reelnew');g.fill('[name=u]','https://www.tiktok.com/@x/video/6718335390845095173');g.fill('[name=n]','גם אנחנו');t('[data-cta]');g.wait_for_timeout(900);s('feed2');print('נגנים:',g.locator('.vid iframe').count());g.mouse.move(195,400);s('feed3');t('.reels .talk');g.fill('[name=t]','חייבים');t('.sayf .btn');g.wait_for_timeout(300);assert g.locator('.vid iframe').count()==0;s('feedsay');g.keyboard.press('Escape');g.wait_for_timeout(900)
-    for k in('polls','route','album','docs','sys'):
+    for k in('polls','album','docs','sys'):
         t('.tabs [data-k=home]');g.evaluate(f"__app.A.tab('{k}')");s(k)
         if k=='polls':t('.opt');s('voted')
         if k=='album':t('.wall button');g.fill('[name=t]','איזה יום');t('.sayf .btn');s('photo');g.keyboard.press('Escape');g.wait_for_timeout(500)

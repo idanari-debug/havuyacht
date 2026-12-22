@@ -18,13 +18,12 @@ function seed(name) {
   add(3, 'claim', { of: g2, st: 'doing' }, 28); add(4, 'claim', { of: g3, st: 'done' }, 40); add(2, 'claim', { of: g4, st: 'done' }, 20);
   const t1 = add(0, 'task', { title: 'להזמין מונית מהשדה למרינה', due: '2027-05-15' }, 70), t2 = add(5, 'task', { title: 'לברר על ביטוח נסיעות קבוצתי', due: '2027-04-01' }, 26); add(7, 'claim', { of: t1, st: 'doing' }, 8);
   add(2, 'shop', { title: 'בקבוקי מים', per: 14 }, 9); add(2, 'shop', { title: 'ביצים', per: 6 }, 9); add(8, 'shop', { title: 'אבטיח', per: .34 }, 5);
-  const s1 = add(2, 'song', { title: 'שקיעה בסיפון', artist: 'להקה לדוגמה', tag: 'שקיעה' }, 1), s2 = add(6, 'song', { title: 'רוח גבית', artist: 'זמר לדוגמה', tag: 'הפלגה' }, 25), s3 = add(1, 'song', { title: 'עד הבוקר', artist: 'די ג׳יי לדוגמה', tag: 'מסיבה' }, 48);
+  const s1 = add(2, 'song', { title: 'שקיעה בסיפון', artist: 'להקה לדוגמה' }, 1), s2 = add(6, 'song', { title: 'רוח גבית', artist: 'זמר לדוגמה' }, 25), s3 = add(1, 'song', { title: 'עד הבוקר', artist: 'די ג׳יי לדוגמה' }, 48);
   for (const [b, o, e] of [[1, s1, '🔥'], [3, s1, '🔥'], [4, s1, '🔥'], [7, s1, '😍'], [2, s2, '👏'], [5, s3, '🔥'], [8, s3, '😂']]) add(b, 'react', { of: o, e }, 1);
   const f1 = add(4, 'reel', { url: 'https://www.instagram.com/reel/EXAMPLE1/', src: 'instagram', vid: 'EXAMPLE1', cat: 'shoot', note: 'יאללה, קפיצה ביחד מהסירה בהילוך איטי' }, 4), f2 = add(8, 'reel', { url: 'https://www.tiktok.com/@example/video/1', src: 'tiktok', vid: '1', cat: 'eat', note: 'טברנה על המים, נראה מטורף' }, 27); add(6, 'reel', { url: 'https://www.instagram.com/reel/EXAMPLE2/', src: 'instagram', vid: 'EXAMPLE2', cat: 'do', note: 'שנורקל במערה' }, 52);
   add(1, 'react', { of: f1, e: '😂' }); add(2, 'react', { of: f1, e: '🔥' }); add(3, 'react', { of: f2, e: '😍' });
   const p = add(5, 'poll', { title: 'איפה עוגנים בלילה הראשון?', opts: ['מפרץ שקט', 'נמל עם חיים'] }, 6);[[3, 0], [4, 0], [8, 0], [5, 1], [7, 1]].forEach(([b, o]) => add(b, 'vote', { of: p, opt: o }, 5));
-  add(1, 'ask', { title: 'פרטים לרשימת הצוות', fields: ['שם באנגלית', 'מספר דרכון', 'תוקף הדרכון'] }, 7);
-  ['עולים על היאכטה', 'מפרץ ראשון ושנורקל', '', '', '', '', 'חוזרים למרינה'].forEach((t, i) => add(0, 'day', { n: i, title: t }, 80));
+  add(1, 'ask', { title: 'רשימת צוות לסקיפר', fields: ['שם באנגלית', 'מספר דרכון', 'תוקף הדרכון'] }, 7);
   for (let i = 0; i < 6; i++) add(i, 'photo', { art: i, day: i % 3 }, 2 + i);
   return { in: true, docs, members: ms };
 }
