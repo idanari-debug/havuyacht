@@ -3,14 +3,15 @@ on: { push: { branches: [ios-lab] } }
 permissions: { contents: read }
 jobs:
   sound:
-    runs-on: macos-15
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel] } }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: build
         run: |
           mkdir -p Lab.app shots && cp ios-lab/Info.plist Lab.app/
-          xcrun -sdk iphonesimulator swiftc -swift-version 5 -target arm64-apple-ios17.0-simulator ios-lab/main.swift -o Lab.app/Lab
+          xcrun -sdk iphonesimulator swiftc -swift-version 5 -target $(uname -m)-apple-ios17.0-simulator ios-lab/main.swift -o Lab.app/Lab
           codesign -s - --force Lab.app
       - name: run
         run: |
@@ -22,4 +23,4 @@ jobs:
           grep LAB lab.log | cut -c1-600
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: lab, path: "lab.log\nshots", retention-days: 3 }
+        with: { name: "lab-${{ matrix.os }}", path: "lab.log\nshots", retention-days: 3 }
