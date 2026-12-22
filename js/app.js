@@ -404,6 +404,8 @@ const choose = (i, use) => { i.onchange = () => { const l = [...i.files]; i.valu
 const addPhotos = async l => { for (const f of l) { const id = store.uid(); pics.set(id, URL.createObjectURL(f)); await add({ id, type: 'photo', local: 1, day: Math.min(6, Math.max(0, -M.daysTo(START))) }); } toast(l.length === 1 ? 'תמונה אחת נוספה' : l.length + ' תמונות נוספו'); };
 const press = e => { const b = e.target.closest('[data-a]'); if (b) A[b.dataset.a](b.dataset.k, b); };
 root.addEventListener('click', press);
+// במסך הבית אין גישה למה ששמור בספארי. הדבקת הקישור האישי בשדה הקוד מחזירה את אותו משתמש
+root.addEventListener('input', async e => { const m = e.target.name === 'code' && e.target.value.match(/#m=([\w+/=%-]+)/); if (!m || wait || !api.acceptMove) return; wait = true; e.target.value = ''; e.target.blur(); try { await api.acceptMove(decodeURIComponent(m[1])); wait = false; err = ''; await enter(); } catch (x) { wait = false; err = 'הקישור האישי לא תקף'; render(true); } });
 root.addEventListener('submit', async e => { e.preventDefault(); if (wait) return; const f = new FormData(e.target); document.activeElement.blur(); wait = true; err = ''; const b = $('button.pri', e.target); b.disabled = true; try { await api.join(f.get('code'), f.get('name')); wait = false; first = true; await enter(); } catch (x) { wait = false; err = x.message; const vals = [f.get('code'), f.get('name')]; render(true); const g = $('[data-form=join]', root); if (g) [g.elements.code.value, g.elements.name.value] = vals; } });
 
 // המקלדת באייפון מכסה חלון תחתון. מרימים אותו מעליה

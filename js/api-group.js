@@ -19,7 +19,7 @@ async function call(a, b = {}) {
 }
 export async function join(code, name) { const j = await call('join', { code: code.trim().toUpperCase(), name: name.trim() }); keep({ id: j.id, token: j.token, name: name.trim() }); }
 // קישור אישי למעבר בין מכשירים. מי שמחזיק בו נכנס בשם החבר, ולכן הוא סודי כמו סיסמה
-export const moveLink = () => location.origin + location.pathname + '#m=' + btoa(JSON.stringify([me.id, me.token]));
+export const moveLink = () => location.origin + location.pathname + '?live#m=' + btoa(JSON.stringify([me.id, me.token]));
 export async function acceptMove(hash) { const [id, token] = JSON.parse(atob(hash)); const was = me; me = { id, token }; try { const j = await call('me'); keep({ id, token, name: j.name }); } catch (e) { me = was; throw e; } }
 export async function signOut() { keep(null); }
 export let members = [];

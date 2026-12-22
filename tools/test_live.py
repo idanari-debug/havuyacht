@@ -53,6 +53,8 @@ try:
         a.click('.stop >> nth=2');a.wait_for_timeout(500);a.fill('[name=t]','אלון תיקן');a.click('[data-cta]');a.wait_for_timeout(1500);sync(c);ok(c.get_by_text('אלון תיקן').count()>0,'וגם מי שלא כתב אותו יכול לשנות');c.screenshot(path=out+'/9_route.png');tab(c,'music')
         c.click('.cards [data-a=react]');c.wait_for_timeout(1200);sync(a);ok(sql("select count(*) from havuyacht.docs where body->>'type'='react'")=='1','תגובה של השני נשמרה');a.screenshot(path=out+'/7_react.png')
         tab(a,'home');ok(a.get_by_role('button',name='בר',exact=True).count()>0,'שניים על הסיפון אצל הראשון');a.screenshot(path=out+'/8_two.png')
+        ok('manifest-live' in a.evaluate("document.querySelector('link[rel=manifest]').href"),'הסמל במסך הבית ייפתח על האפליקציה האמיתית')
+        mv=a.evaluate("async()=>(await import('/js/api-group.js')).moveLink()");h=b.new_context(viewport={'width':390,'height':844},service_workers='block');h.route('**/rest/v1/rpc/**',rpc);k=h.new_page();k.goto(u+'?live');k.wait_for_selector('[name=code]');k.fill('[name=code]',mv);k.wait_for_selector('.tabs',timeout=20000);k.wait_for_timeout(4500);k.keyboard.press('Escape');k.wait_for_timeout(900);tab(k,'music');ok(k.get_by_text('שיר בדיקה').count()>0 and sql("select count(*) from havuyacht.members")=='2','הקישור האישי מחזיר את אותו משתמש, בלי להצטרף שוב')
         a.reload();a.wait_for_timeout(2000);ok(a.locator('.tabs').count()==1,'נשארים מחוברים אחרי סגירה');a.goto(u+'?demo');a.wait_for_timeout(1500);ok(a.input_value('[name=code]')=='DEMO','חזרה לדגם, בלי לערבב נתונים')
         ok(not er,'בלי שגיאות '+str(er));b.close()
 finally:
