@@ -11,11 +11,19 @@
 //   const p = createPlayer(gallery, { onState })     gallery = האלמנט שנגלל
 //   כרטיס:  <div data-src="file|tiktok|instagram|youtube" data-vid="כתובת הקובץ או מזהה"><!-- תמונת שער --></div>
 //   data-on נמצא על הכרטיס הנוכחי, data-live כשהסרטון באמת מתנגן ואפשר להסתיר את השער
-//   busy: טיקטוק חסמה לרגע בגלל עומס בקשות (2005). להציג "טיקטוק עמוסה, נגיעה לניסיון נוסף". זה זמני, לא לסמן את הסרטון כלא מתנגן
+//   busy: טיקטוק סירבה זמנית (2005). קורה כשהיא לא יודעת מאיזה אתר נפתח הנגן, ולכן לכל מסגרת יש referrerPolicy משלה. להציג "טיקטוק עמוסה, נגיעה לניסיון נוסף". זה זמני, לא לסמן את הסרטון כלא מתנגן
 //   data-ready כשהנגן נטען. באינסטגרם מציגים את הנגן רק אז, כדי שלא יהבהב
 //   מצבים: idle, loading, cover (מחכה לנגיעה), preview (זז בלי קול, להציג "נגיעה לקול"), tap (לחיצה על הנגן עצמו), playing, paused, error, outside
 //   p.tap() נגיעה בסרטון: מפעילה או עוצרת · p.refresh() אחרי שנוספו כרטיסים · p.stop() ו־p.resume() · p.sound(false) · p.destroy()
 //   p.playing() מחזיר true כשיש נגן: לא לבנות את המסך מחדש באותו רגע
+// תמונה אמיתית לרשת: הנגן עצמו, עצור ומוקטן. fit ממקם אותו כך שרק הסרטון נראה בריבוע
+export const STILL = {
+  tiktok: id => `https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=0&controls=0&play_button=0&progress_bar=0&volume_control=0&music_info=0&description=0&rel=0`,
+  instagram: id => `https://www.instagram.com/reel/${encodeURIComponent(id)}/embed/`
+};
+export const still = (src, id) => STILL[src] ? `<iframe class="still" data-f="${src}" src="${STILL[src](id)}" loading="lazy" tabindex="-1" title="" aria-hidden="true" referrerpolicy="strict-origin-when-cross-origin"></iframe>` : '';
+export function fit(root) { root.querySelectorAll('iframe.still').forEach(f => { const b = f.parentElement, w = b.clientWidth, h = b.clientHeight, ig = f.dataset.f === 'instagram', W = ig ? 360 : 325, H = ig ? 640 : 578, k = ig ? Math.max(h / 450, w / 360) : Math.max(w / W, h / H) * 1.28;
+  Object.assign(f.style, { position: 'absolute', border: 0, width: W + 'px', height: H + 'px', left: (w - W * k) / 2 + 'px', top: ig ? -55 * k + 'px' : (h - H * k) / 2 + 'px', transformOrigin: '0 0', transform: `scale(${k})`, pointerEvents: 'none' }); }); }
 export const FRAME = {
   tiktok: id => `https://www.tiktok.com/player/v1/${encodeURIComponent(id)}?autoplay=1&muted=1&rel=0&loop=1&fullscreen_button=0&native_context_menu=0`,
   instagram: id => `https://www.instagram.com/reel/${encodeURIComponent(id)}/embed/`,
@@ -38,7 +46,7 @@ export function createPlayer(root, { onState = () => {}, frame = FRAME, settle =
   function on(el) {
     if (cur === el) return; off(); cur = el; el.setAttribute('data-on', ''); const { src, vid } = el.dataset;
     if (src === 'file') { box = V; el.append(V); V.muted = !sound; V.src = vid; V.onplaying = () => set('playing'); V.onpause = () => { if (cur === el) set('paused'); }; V.onerror = fail; run(); }
-    else if (src !== 'outside') { box = document.createElement('iframe'); box.allow = 'autoplay; fullscreen; encrypted-media'; box.allowFullscreen = true; box.title = 'סרטון'; const f = box; f.onload = () => { if (box === f) el.setAttribute('data-ready', ''); }; f.src = frame[src](vid); el.append(f); }
+    else if (src !== 'outside') { box = document.createElement('iframe'); box.allow = 'autoplay; fullscreen; encrypted-media'; box.allowFullscreen = true; box.referrerPolicy = 'strict-origin-when-cross-origin'; box.title = 'סרטון'; const f = box; f.onload = () => { if (box === f && src !== 'tiktok') el.setAttribute('data-ready', ''); }; f.src = frame[src](vid); el.append(f); }
     set(FIRST[src]); if (src === 'tiktok') slow = setTimeout(() => { if (cur === el && !live && state === 'loading') set('cover'); }, 6000);
   }
   const fail = () => { const el = cur; if (!el) return; off(); cur = el; el.setAttribute('data-on', ''); set('error'); };
@@ -49,11 +57,12 @@ export function createPlayer(root, { onState = () => {}, frame = FRAME, settle =
   const io = new IntersectionObserver(es => { es.forEach(e => { seen.set(e.target, e.intersectionRatio); if (e.target === cur && e.intersectionRatio < .5) off(); }); clearTimeout(timer); timer = setTimeout(pick, settle); }, { root, threshold: [0, .25, .5, .55, .75, 1] });
   const msg = e => { if (!box || e.source !== box.contentWindow) return; let m = e.data; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (x) { return; } } if (!m || !m['x-tiktok-player']) return;
     if (cur.dataset.src !== 'tiktok') return; const v = m.value;
+    if (m.type === 'onPlayerReady') cur.setAttribute('data-ready', '');
     // לא שולחים play בלי נגיעה: הנגן מתחיל לבד מהכתובת
     if (m.type === 'onStateChange' && v === 1) { if (!live) set('preview'); else if (!wait && state !== 'tap') set('playing'); }
     else if (m.type === 'onStateChange' && v === 2) { if (!live) set('cover'); else if (wait) refused(); else if (state !== 'tap') set('paused'); }
     else if (m.type === 'onMute' && v !== true && live && (wait || state === 'tap')) { calm(); set('playing'); }
-    else if (m.type === 'onPlayerError') { if (v && v.errorCode === 2005) { calm(); live = false; set('busy'); } else if (!v || v.errorCode !== 3002) fail(); else if (state !== 'playing') { if (live) refused(); else set('cover'); } } };
+    else if (m.type === 'onPlayerError') { if (v && v.errorCode === 2005) { calm(); live = false; set('busy'); cur.removeAttribute('data-ready'); } else if (!v || v.errorCode !== 3002) fail(); else if (state !== 'playing') { if (live) refused(); else set('cover'); } } };
   const calm = () => { clearTimeout(wait); wait = 0; }, refused = () => { calm(); if (box) set('tap'); };
   const vis = () => { if (document.hidden) off(); else { clearTimeout(timer); timer = setTimeout(pick, settle); } };
   addEventListener('message', msg); document.addEventListener('visibilitychange', vis); addEventListener('pagehide', off);

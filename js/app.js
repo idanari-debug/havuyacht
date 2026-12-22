@@ -8,7 +8,7 @@ import { boat, crew, face, full, auto, LOOK, norm, PICK, TONES } from './boat.js
 import { sea } from './sea.js';
 import { scene, MINI, chart, STEP, poster, sleeve } from './scenes.js';
 import { thing, pict, IDEAS, ICONS } from './things.js';
-import { createPlayer } from './player.js';
+import { createPlayer, still, fit } from './player.js';
 import { resolve } from './resolve.js';
 import { figure } from './people.js';
 import { $, esc, icon, toast, sheet, closeSheet, sheetOpen, confirmSheet, saveFile, pickFile, ltr } from './ui.js';
@@ -141,7 +141,7 @@ const V = {
   feed() {
     const l = L('reel').filter(r => F.feed === 'all' || r.cat === F.feed).sort(newest);
     const loud = kv.get('loud') !== '0', SRC = { tiktok: 'טיקטוק', instagram: 'אינסטגרם', youtube: 'יוטיוב' };
-    const grid = F.fv === 'grid', demo = r => /^(EXAMPLE|\d{1,3}$)/.test(r.vid || ''), cover = r => `<div class="pst">${poster(r.cat)}${r.thumb ? `<img src="${esc(r.thumb)}" alt="" referrerpolicy="no-referrer">` : ''}${r.src === 'file' && vurl(r) && grid ? `<video src="${esc(vurl(r))}#t=0.1" muted playsinline preload="metadata"></video>` : ''}</div>`;
+    const grid = F.fv === 'grid', demo = r => /^(EXAMPLE|\d{1,3}$)/.test(r.vid || ''), cover = r => `<div class="pst">${poster(r.cat)}${r.thumb ? `<img src="${esc(r.thumb)}" alt="" referrerpolicy="no-referrer">` : ''}${r.src === 'file' && vurl(r) && grid ? `<video src="${esc(vurl(r))}#t=0.1" muted playsinline preload="metadata"></video>` : ''}${grid && r.src !== 'file' && !demo(r) ? still(r.src, r.vid) : ''}</div>`;
     const head = `<header class="ftop"><div class="frow"><h1>הפיד</h1><button class="fb" data-a="${grid ? 'full0' : 'grid'}" aria-label="${grid ? 'מסך מלא' : 'כל הסרטונים'}">${ic(grid ? 'one' : 'tiles')}</button>${grid ? '' : `<button class="fb" data-a="loud" aria-pressed="${loud}" aria-label="קול">${ic(loud ? 'loud' : 'mute')}</button>`}<button class="btn sun sm" id="paste" data-a="edit" data-k="reel">להוסיף</button></div><div class="fcat" role="group">${[['all', 'הכל'], ['shoot', 'לצלם'], ['eat', 'לאכול'], ['do', 'לעשות']].map(([k, n]) => `<button data-a="pick" data-k="feed|${k}" aria-pressed="${F.feed === k}">${n}</button>`).join('')}</div>${S.online ? '' : '<p class="foff">אין קליטה. סרטונים יחזרו כשתהיה</p>'}<button class="fnew" id="fresh" data-a="fresh" hidden>יש סרטון חדש</button></header>`;
     if (!l.length) return head + `<div class="fempty">${poster('do')}<p>עוד אין כאן סרטונים.<br>מעתיקים קישור מטיקטוק או מאינסטגרם, ולוחצים "להוסיף".</p></div>`;
     if (grid) return head + `<div class="fgrid">${l.map(r => { const n = of('react', r.id).filter(x => x.e !== 'in').length + says(r.id).length; return `<button data-a="full" data-k="${r.id}" aria-label="${esc(r.note || 'סרטון')}">${cover(r)}<span class="gcap">${face(person(r.by).look, 28)}${n ? `<b>${ic('say')}${n}</b>` : ''}</span>${r.shot || inn(r.id).length ? `<em>${r.shot ? 'צולם' : `${inn(r.id).length} בפנים`}</em>` : ''}<i>${esc(r.note || '')}</i></button>`; }).join('')}</div>`;
@@ -174,10 +174,10 @@ function render(force) {
   if (!force && busy()) { dirty = true; const n = $('#fresh'); if (n && player && player.playing() && L('reel').length > reelsShown) n.hidden = false; return; } dirty = false; reelsShown = L('reel').length; if (screen === 'boot') return;
   const main = screen === 'main', h = main ? `<main class="view v-${tab} ${tab === 'feed' && F.fv === 'grid' ? 'gr' : ''}" id="main">${V[tab]()}</main>${nav()}` : gate(), home = main && tab === 'home', same = root.dataset.tab === tab;
   if (home && same && hero && hero.isConnected) { fillHero(); if (h === shown) return; shown = h; const t = document.createElement('template'); t.innerHTML = h; $('.sheetish', root).replaceWith($('.sheetish', t.content)); return; }
-  if (h === shown) return; const old = $('.view'), y = old && same ? old.scrollTop : 0; shown = h; root.innerHTML = h; root.dataset.tab = main ? tab : ''; if (home) mountHero($('#hero'));
+  if (h === shown) return; const old = $('.view'), y = old && same ? old.scrollTop : 0; shown = h; root.innerHTML = h; root.dataset.tab = main ? tab : ''; if (home) mountHero($('#hero')); fit(root);
   const v = $('.view'); if (v) { v.scrollTop = y; if (!same) play(home ? $('.sheetish', v) : v, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { ms: T.view }); }
   if (gateSea) { gateSea.stop(); gateSea = null; } if (!main && $('#sea')) gateSea = sea($('#sea'), { hull: 0, at: clock });
-  if (player) { player.destroy(); player = null; } if (main && tab === 'feed' && F.fv !== 'grid' && !touring) { player = createPlayer(v, { onState: ({ state, el }) => { root.querySelectorAll('.reels>li').forEach(li => { li.dataset.st = el && li.contains(el) ? state : ''; const h = li.querySelector('.tapme'); if (h && li.dataset.st) h.textContent = state === 'preview' ? 'נגיעה לקול' : state === 'tap' ? (el.dataset.src === 'instagram' ? 'נגיעה על הסרטון מפעילה אותו' : 'עוד נגיעה לקול') : ''; }); } }); player.sound(kv.get('loud') !== '0'); }
+  if (player) { player.destroy(); player = null; } if (main && tab === 'feed' && F.fv !== 'grid' && !touring) { player = createPlayer(v, { onState: ({ state, el }) => { root.querySelectorAll('.reels>li').forEach(li => { li.dataset.st = el && li.contains(el) ? state : ''; const h = li.querySelector('.tapme'); if (h && li.dataset.st) h.textContent = state === 'preview' ? 'נגיעה לקול' : state === 'busy' ? 'טיקטוק לא זמינה כרגע. נגיעה לניסיון נוסף' : state === 'tap' ? (el.dataset.src === 'instagram' ? 'נגיעה על הסרטון מפעילה אותו' : 'עוד נגיעה לקול') : ''; }); } }); player.sound(kv.get('loud') !== '0'); }
 }
 // תמונת שער שפג תוקפה נעלמת, והאיור שמתחתיה נשאר
 root.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
