@@ -38,7 +38,7 @@ try:
         for k in('polls','route','album','docs','sys'):
             tab(a,'home');x=a.locator(f'[data-a=tab][data-k={k}]')
             if x.count():x.first.click();a.wait_for_timeout(500);a.screenshot(path=f'{out}/3_{k}.png')
-        tab(a,'music');a.click('[data-a=edit][data-k=song]');a.wait_for_timeout(500);a.fill('[name=t]','שיר');a.wait_for_timeout(1000);a.screenshot(path=out+'/4_search.png');a.click('.pick');a.wait_for_timeout(300);ok(a.input_value('[name=a]')=='זמר','בחירה ממלאת שם וזמר');a.screenshot(path=out+'/5_picked.png');a.click('[data-cta]');a.wait_for_timeout(1500)
+        tab(a,'music');a.click('[data-a=edit][data-k=song]');a.wait_for_timeout(500);a.fill('[name=t]','שיר');a.wait_for_timeout(1000);a.screenshot(path=out+'/4_search.png');a.click('.pick');a.wait_for_timeout(300);ok(a.input_value('[name=a]')=='זמר','בחירה ממלאת שם וזמר');a.wait_for_timeout(900);ok(not a.locator('.found').is_visible(),'אחרי בחירה הרשימה נסגרת ולא מחפשת שוב');a.screenshot(path=out+'/5_picked.png');a.click('[data-cta]');a.wait_for_timeout(1500)
         ok(sql("select body->>'preview' from havuyacht.docs where body->>'type'='song'").startswith('https://audio'),'השיר נשמר בשרת עם קטע להאזנה');a.screenshot(path=out+'/6_song.png')
         c=phone('בר');intro(c);tab(c,'music');ok(c.get_by_text('שיר בדיקה').count()>0,'חבר שני רואה את השיר')
         tab(c,'home');c.click('[data-a=tab][data-k=route]');c.wait_for_timeout(500);c.click('.stop >> nth=2');c.wait_for_timeout(500);c.fill('[name=t]','מפרץ של בר');c.click('[data-cta]');c.wait_for_timeout(1500)
