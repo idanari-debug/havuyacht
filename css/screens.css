@@ -129,5 +129,5 @@ li[data-st=preview] .tapme,li[data-st=busy] .tapme,li[data-st=tap] .tapme{displa
 .days{display:flex;align-items:baseline;justify-content:space-between;gap:6px;width:116px;margin:13px 0 0;color:#fff;white-space:nowrap}.days b{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.8px}.days span{font-size:16px;font-weight:700}
 /* עומס זמני בטיקטוק. ובאינסטגרם מציגים את הנגן רק כשנטען, כדי שלא יהבהב */
 .vid[data-src=instagram] iframe{animation:none;opacity:0;transition:opacity .25s}.vid[data-src=instagram][data-ready] iframe{opacity:1}
-/* הנגן של טיקטוק גבוה מהמסך, כדי שהשם, הלבבות והכפתורים שלהם לא יציצו מתחת לשלנו. הסרטון נשאר במרכז */
-.vid{overflow:hidden}.vid[data-src=tiktok] iframe{top:-210px;height:calc(100% + 420px)}
+/* הנגן של טיקטוק גבוה מהמסך, כדי שהשם, הלבבות והכפתורים שלהם לא יציצו מתחת לשלנו. רק אחרי שהסרטון כבר זז: טיקטוק לא מתחילה לבד כשחלק מהנגן מחוץ למסך */
+.vid{overflow:hidden}.vid[data-src=tiktok][data-big] iframe{top:-320px;height:calc(100% + 640px)}
