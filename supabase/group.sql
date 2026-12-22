@@ -39,7 +39,10 @@ begin
   if a = 'list' then
     return jsonb_build_object(
       'members', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) order by x.created_at), '[]') from havuyacht.members x where x.grp = m.grp),
-      'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'body', x.body || jsonb_build_object('by', x.member), 'updated_at', x.updated_at, 'deleted_at', x.deleted_at) order by x.id), '[]') from (select * from havuyacht.docs y where y.grp = m.grp order by y.id limit 1000 offset greatest(0, coalesce((b ->> 'off')::int, 0))) x));
+      'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'body', x.body || jsonb_build_object('by', x.member), 'updated_at', x.updated_at, 'deleted_at', x.deleted_at) order by x.id), '[]') from (select * from havuyacht.docs y where y.grp = m.grp
+        -- פרטים אישיים (fill) יוצאים מהשרת רק אל מי שמילא ואל מי שביקש
+        and (y.body ->> 'type' is distinct from 'fill' or y.member = m.id or exists (select 1 from havuyacht.docs q where q.grp = m.grp and q.member = m.id and q.body ->> 'type' = 'ask' and q.id::text = y.body ->> 'of'))
+        order by y.id limit 1000 offset greatest(0, coalesce((b ->> 'off')::int, 0))) x));
   end if;
   if a = 'put' then
     if jsonb_typeof(b -> 'rows') is distinct from 'array' or jsonb_array_length(b -> 'rows') > 50 then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
