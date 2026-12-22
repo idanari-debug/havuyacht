@@ -1,26 +1,32 @@
-"""בודק את הכלל: אף פעם לא שני נגנים, ושקט מוחלט אחרי יציאה מהמסך. עם נגן מדומה שמדבר כמו טיקטוק."""
-import sys;sys.path.insert(0,'tools');import check_app as C
+"""בודק: אף פעם לא שני נגנים, קובץ מתנגן לבד עם קול ונשאר כך, קישור מתנגן רק אחרי נגיעה, ושקט אחרי כל יציאה."""
+import sys,subprocess,os;sys.path.insert(0,'tools');import check_app as C
 from playwright.sync_api import sync_playwright
+for n,f in((1,440),(2,660)):subprocess.run(['ffmpeg','-y','-loglevel','error','-f','lavfi','-i','color=c=teal:s=180x320:d=3','-f','lavfi','-i',f'sine=f={f}:d=3','-c:v','libvpx','-c:a','libopus',f'/tmp/p{n}.webm'],check=True)
 sv,u=C.serve('.')
-FAKE="<script>let p=0;const s=(type,value)=>parent.postMessage({type,value,'x-tiktok-player':true},'*');onmessage=e=>{if(e.data.type==='play'){p=1;s('onStateChange',1)}if(e.data.type==='pause'){p=0;s('onStateChange',2)}parent.postMessage({log:e.data.type},'*')};s('onPlayerReady')</script>"
+FAKE="<script>const s=(type,value)=>parent.postMessage({type,value,'x-tiktok-player':true},'*');onmessage=e=>{const t=e.data.type;parent.postMessage({log:t},'*');if(t==='play')s('onStateChange',1);if(t==='pause')s('onStateChange',2)};s('onPlayerReady');s('onStateChange',1)</script>"
 with sync_playwright() as p:
-    b=C.launch(p);c=b.new_context(viewport={'width':390,'height':800});g=c.new_page();er=[];g.on('pageerror',lambda e:er.append(str(e)))
+    b=p.chromium.launch(executable_path='/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None);c=b.new_context(viewport={'width':390,'height':800});g=c.new_page();er=[];g.on('pageerror',lambda e:er.append(str(e)))
     c.route('**/fake.html*',lambda r:r.fulfill(content_type='text/html',body=FAKE))
-    c.route('**/t.html',lambda r:r.fulfill(content_type='text/html',body="<!doctype html><body style='margin:0'><div id=r style='height:800px;overflow:auto'></div>"))
-    g.goto(u+'t.html')
+    for k in('1','2'):c.route(f'**/p{k}.webm',lambda r:r.fulfill(content_type='video/webm',body=open('/tmp/'+r.request.url.split('/')[-1],'rb').read()))
+    c.route('**/t.html',lambda r:r.fulfill(content_type='text/html',body="<!doctype html><body style='margin:0'><button id=b>x</button><div id=r style='height:760px;overflow:auto'></div>"))
+    g.goto(u+'t.html');g.click('#b')
     g.evaluate("""async()=>{const {createPlayer}=await import('/js/player.js');window.log=[];window.max=0;addEventListener('message',e=>{if(e.data.log)log.push(e.data.log)});
-     r.innerHTML=Array.from({length:12},(_,i)=>`<div style="height:640px;margin:20px" data-src="${i%4==3?'instagram':'tiktok'}" data-vid="${i}"></div>`).join('');
+     const T=['file','file','tiktok','file','instagram'];r.innerHTML=Array.from({length:15},(_,i)=>`<div style="height:640px;margin:20px" data-src="${T[i%5]}" data-vid="${T[i%5]==='file'?'/p'+(i%2+1)+'.webm':i}"></div>`).join('');
      new MutationObserver(()=>{max=Math.max(max,document.querySelectorAll('iframe,video').length)}).observe(document,{childList:true,subtree:true});
-     window.st=[];window.P=createPlayer(r,{onState:x=>st.push(x.state),frame:{tiktok:i=>'/fake.html?'+i,instagram:i=>'/fake.html?i'+i,youtube:i=>'/fake.html'}});}""")
-    n=lambda:g.evaluate("document.querySelectorAll('iframe,video').length");cur=lambda:g.evaluate("P.current()&&+P.current().dataset.vid")
+     window.st='';const f=i=>'/fake.html?'+i;window.P=createPlayer(r,{onState:x=>st=x.state,frame:{tiktok:f,instagram:f,youtube:f}});}""")
+    n=lambda:g.evaluate("document.querySelectorAll('iframe,video').length");st=lambda:g.evaluate('st');v=lambda:g.evaluate("(()=>{const v=document.querySelector('video');return v&&{on:!v.paused,snd:!v.muted}})()")
+    def to(i):g.evaluate(f"r.scrollTo(0,{i}*660)");g.wait_for_timeout(600)
     def ok(x,m):print('✓' if x else '✗',m);assert x,m
-    g.wait_for_timeout(700);ok(cur()==0 and n()==1 and 'playing' in g.evaluate('st'),'הראשון מתחיל לבד')
-    for i in(1,2,3,7,4):g.evaluate(f"r.scrollTo(0,{i}*660)");g.wait_for_timeout(420);ok(cur()==i and n()==1,f'גלילה לסרטון {i+1}: רק הוא מתנגן')
-    for i in range(40):g.evaluate(f"r.scrollTo(0,{(i*977)%7400})");g.wait_for_timeout(25)
-    g.wait_for_timeout(450);ok(n()<=1 and g.evaluate('max')==1,'גלילה מהירה: אף פעם לא היו שניים יחד')
-    g.evaluate("r.scrollTo(0,0)");g.wait_for_timeout(450);g.evaluate("P.sound(true)");g.wait_for_timeout(80);ok('unMute' in g.evaluate('log'),'קול נדלק')
-    g.evaluate("r.scrollTo(0,660)");g.wait_for_timeout(500);ok(g.evaluate("log.slice(-2).includes('unMute')"),'הקול נשאר דולק בסרטון הבא')
-    g.evaluate("P.stop()");ok(n()==0,'חלון נפתח: שקט');g.evaluate("r.scrollTo(0,1980)");g.wait_for_timeout(450);ok(n()==0,'לא מתחיל מאחורי חלון');g.evaluate("P.resume()");g.wait_for_timeout(300);ok(n()==1,'חוזר כשסוגרים')
-    g.evaluate("Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))");ok(n()==0,'יציאה מהאפליקציה: שקט')
-    g.evaluate("Object.defineProperty(document,'hidden',{value:false,configurable:true});document.dispatchEvent(new Event('visibilitychange'))");g.wait_for_timeout(400);ok(n()==1,'חזרה לאפליקציה: ממשיך')
-    g.evaluate("document.body.innerHTML='<p>מסך אחר'");g.wait_for_timeout(400);ok(n()==0 and not g.evaluate("P.playing()"),'מעבר למסך אחר: שקט');ok(not er,'בלי שגיאות '+str(er));b.close()
+    g.wait_for_timeout(900);ok(st()=='playing' and v()=={'on':True,'snd':True},'קובץ מתחיל לבד, עם קול')
+    to(1);ok(v()=={'on':True,'snd':True} and n()==1,'הקובץ הבא: שוב לבד, שוב עם קול')
+    g.evaluate('log.length=0');to(2);ok(st()=='cover' and n()==1 and 'unMute' not in g.evaluate('log'),'קישור: תמונת שער ושקט')
+    g.evaluate('P.tap()');g.wait_for_timeout(150);ok(st()=='playing' and 'unMute' in g.evaluate('log'),'נגיעה אחת: מתנגן עם קול')
+    g.evaluate('P.tap()');g.wait_for_timeout(150);ok(st()=='paused','נגיעה נוספת: עוצר')
+    to(3);ok(v()=={'on':True,'snd':True} and n()==1,'חזרה לקובץ אחרי קישור: הקול נשאר');to(4);ok(st()=='tap' and n()==1,'אינסטגרם: מחכה ללחיצה עליו')
+    for i in range(50):g.evaluate(f"r.scrollTo(0,{(i*977)%9000})");g.wait_for_timeout(25)
+    g.wait_for_timeout(500);ok(g.evaluate('max')==1,'גלילה מהירה: אף פעם לא שניים')
+    to(1);g.evaluate("P.sound(false)");to(3);ok(v()['snd'] is False,'כיבוי קול נשמר');g.evaluate("P.sound(true)")
+    g.evaluate("P.stop()");ok(n()==0,'חלון נפתח: שקט');g.evaluate("P.resume()");g.wait_for_timeout(400);ok(v()=={'on':True,'snd':True},'נסגר: חוזר עם קול')
+    h=lambda x:g.evaluate("x=>{Object.defineProperty(document,'hidden',{value:x,configurable:true});document.dispatchEvent(new Event('visibilitychange'))}",x)
+    h(True);ok(n()==0,'יציאה מהאפליקציה: שקט');h(False);g.wait_for_timeout(500);ok(n()==1,'חזרה: ממשיך')
+    g.evaluate("window.VV=document.querySelector('video');document.body.innerHTML='<p>מסך אחר'");g.wait_for_timeout(400);ok(n()==0 and g.evaluate("!VV||VV.paused"),'מעבר למסך אחר: שקט');ok(not er,'בלי שגיאות '+str(er));b.close()
