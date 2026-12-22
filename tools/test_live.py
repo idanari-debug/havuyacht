@@ -9,6 +9,7 @@ def sql(q,**v):
     if r.returncode:raise Exception(r.stderr)
     return r.stdout.strip()
 su(f"{B}/initdb -D {D}/db -U postgres -A trust && {B}/pg_ctl -D {D}/db -o '-p {P} -k {D}' -l {D}/log -w start")
+subprocess.run(['ffmpeg','-y','-loglevel','error','-f','lavfi','-i','sine=f=440:d=20','-c:a','libopus','/tmp/snd.ogg'],check=True)
 def ok(x,m):print('✓' if x else '✗',m);assert x,m
 try:
     sql("create role anon nologin;create role authenticated nologin;grant usage on schema public to anon;");sql(open('supabase/group.sql').read());sql("insert into havuyacht.groups(code_hash) values(encode(sha256('TESTCODE1234'),'hex'))")
@@ -25,7 +26,7 @@ try:
     with sync_playwright() as p:
         b=p.chromium.launch(executable_path='/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None);er=[]
         def phone(name,code='TESTCODE1234'):
-            c=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,service_workers='block');c.route('**/rest/v1/rpc/**',rpc);c.route('**/functions/v1/**',fn);c.route('**/*mzstatic.com/**',lambda r:r.fulfill(content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg"/>'));c.route('**/*itunes.apple.com/**',lambda r:r.abort())
+            c=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,service_workers='block');c.route('**/rest/v1/rpc/**',rpc);c.route('**/functions/v1/**',fn);c.route('**/*mzstatic.com/**',lambda r:r.fulfill(content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg"/>'));c.route('**/*itunes.apple.com/**',lambda r:r.fulfill(content_type='audio/ogg',body=open('/tmp/snd.ogg','rb').read()))
             g=c.new_page();g.on('pageerror',lambda e:er.append(name+': '+str(e)) if "'update'" not in str(e) else None);g.goto(u+'?live');g.wait_for_selector('[name=code]');g.fill('[name=code]',code);g.fill('[name=name]',name);g.keyboard.press('Enter');g.wait_for_selector('.gate [role=alert], #sv',timeout=30000);g.wait_for_timeout(600);return g
         def intro(g):
             g.get_by_text('לעלות לסיפון').click();g.wait_for_timeout(2600)
@@ -38,8 +39,14 @@ try:
         for k in('polls','route','album','docs','sys'):
             tab(a,'home');x=a.locator(f'[data-a=tab][data-k={k}]')
             if x.count():x.first.click();a.wait_for_timeout(500);a.screenshot(path=f'{out}/3_{k}.png')
-        tab(a,'music');a.click('[data-a=edit][data-k=song]');a.wait_for_timeout(500);a.fill('[name=t]','שיר');a.wait_for_timeout(1000);a.screenshot(path=out+'/4_search.png');a.click('.pick');a.wait_for_timeout(300);ok(a.input_value('[name=a]')=='זמר','בחירה ממלאת שם וזמר');a.wait_for_timeout(900);ok(not a.locator('.found').is_visible(),'אחרי בחירה הרשימה נסגרת ולא מחפשת שוב');a.screenshot(path=out+'/5_picked.png');a.click('[data-cta]');a.wait_for_timeout(1500)
-        ok(sql("select body->>'preview' from havuyacht.docs where body->>'type'='song'").startswith('https://audio'),'השיר נשמר בשרת עם קטע להאזנה');a.screenshot(path=out+'/6_song.png')
+        tab(a,'music');a.click('[data-a=edit][data-k=song]');a.wait_for_timeout(500);a.fill('[name=t]','שיר');a.wait_for_timeout(1000);a.screenshot(path=out+'/4_search.png');a.evaluate("()=>{window.PA=[];const o=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!PA.includes(this))PA.push(this);return o.call(this)}}");on=lambda:a.evaluate("PA.some(x=>!x.paused)")
+        a.click('[data-cta]');a.wait_for_timeout(400);ok(a.get_by_text('צריך לבחור שיר מהרשימה').count()>0,'שמירה בלי לבחור שיר: הסבר ולא שיר ריק')
+        a.click('.pv');a.wait_for_timeout(700);ok(on() and a.input_value('[name=a]')=='זמר' and a.locator('.fd.on').count()==1,'ניגון מההצעות מתנגן וגם בוחר את השיר');a.screenshot(path=out+'/5_picked.png')
+        a.click('[data-cta]');a.wait_for_timeout(1500);ok(not on(),'אחרי שמירה הניגון נעצר')
+        ok(sql("select body->>'preview' from havuyacht.docs where body->>'type'='song'").startswith('https://audio'),'השיר נשמר בשרת עם קטע להאזנה');a.screenshot(path=out+'/6_song.png');a.click('.lp');a.wait_for_timeout(700);ok(on() and a.locator('.lp[aria-pressed=true]').count()==1,'ניגון מהרשימה עובד');a.click('.lp');a.wait_for_timeout(300);ok(not on(),'לחיצה נוספת עוצרת')
+        a.click('[data-a=edit][data-k=song]');a.wait_for_timeout(500);a.fill('[name=t]','שיר');a.wait_for_timeout(1000);a.click('.pv');a.wait_for_timeout(600);a.evaluate("document.querySelector('.scrim').click()");a.wait_for_timeout(1500);ok(not on(),'סגירת החלון בלי לשמור עוצרת')
+        a.click('[data-a=plist][data-k=apple]');a.wait_for_timeout(500);a.fill('[name=u]','https://example.com/x');a.click('form .btn.pri');a.wait_for_timeout(400);ok(a.get_by_text('זה לא קישור של').count()>0,'קישור זר נדחה');a.screenshot(path=out+'/6b_link.png');a.fill('[name=u]','https://music.apple.com/il/playlist/x/pl.u-1');a.click('form .btn.pri');a.wait_for_timeout(1500)
+        a.click('[data-a=plist][data-k=apple]');a.wait_for_timeout(500);a.screenshot(path=out+'/6c_plist.png');ok(a.locator('#pm [data-in]').count()==1,'השיר מחכה לפלייליסט');a.click('#pm [data-in]');a.wait_for_timeout(900);ok(a.get_by_text('כל השירים כבר בפלייליסט').count()>0,'סומן כנוסף');a.evaluate("document.querySelector('.scrim').click()");a.wait_for_timeout(900)
         c=phone('בר');intro(c);tab(c,'music');ok(c.get_by_text('שיר בדיקה').count()>0,'חבר שני רואה את השיר')
         tab(c,'home');c.click('[data-a=tab][data-k=route]');c.wait_for_timeout(500);c.click('.stop >> nth=2');c.wait_for_timeout(500);c.fill('[name=t]','מפרץ של בר');c.click('[data-cta]');c.wait_for_timeout(1500)
         sync(a);tab(a,'home');a.click('[data-a=tab][data-k=route]');a.wait_for_timeout(500);ok(a.get_by_text('מפרץ של בר').count()>0,'יום במסלול שעודכן אצל אחד מופיע אצל השני')
