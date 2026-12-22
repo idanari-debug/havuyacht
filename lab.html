@@ -10,7 +10,7 @@ button{font:inherit;font-weight:800;min-height:54px;border:0;border-radius:16px;
 .card[data-src=instagram] iframe{inset:calc(env(safe-area-inset-top) + 72px) 10px calc(env(safe-area-inset-bottom) + 84px);width:calc(100% - 20px);height:calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 156px);border-radius:18px;background:#fff}
 .cover{position:absolute;inset:0;transition:opacity .25s;background:linear-gradient(160deg,#0A3A46,#041D24)}.card[data-live] .cover{opacity:0}.hit{position:absolute;inset:0;z-index:2;background:none;border-radius:0;width:100%;height:100%}.card.direct .hit{pointer-events:none}
 .pill{position:absolute;z-index:3;inset-inline:0;bottom:calc(env(safe-area-inset-bottom) + 26px);margin:auto;width:max-content;max-width:88%;background:#041D24e6;border-radius:99px;padding:11px 20px;font-weight:800;pointer-events:none;text-align:center}.pill:empty{display:none}
-#back{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 12px);inset-inline-start:14px;min-height:46px;background:#041D24e6;color:#fff;border-radius:99px}
+#back{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);min-height:46px;background:#041D24e6;color:#fff;border-radius:99px}
 .q{display:grid;gap:10px;align-content:center;min-height:100%}.q h1{margin-bottom:10px}#sum{font-size:14px;white-space:pre-wrap;-webkit-user-select:text;user-select:text;opacity:.8}
 </style></head><body>
 <section class="pg" id="g"><h1>ניסיון הפיד</h1><p>להגביר את הטלפון, ולבחור סרטון.</p><div class="grid" id="tiles"></div><div class="bar"><button id="end">סיימתי, לשאלות</button></div></section>
@@ -19,14 +19,14 @@ button{font:inherit;font-weight:800;min-height:54px;border:0;border-radius:16px;
 <script type="module">
 import { createPlayer } from './js/player.js';
 const $ = s => document.querySelector(s), FK = new URLSearchParams(location.search).has('fake');
-const V = [['tiktok', '6718335390845095173', 'טיקטוק 1'], ['instagram', 'DMNbY-TRBlZ', 'אינסטגרם 1'], ['tiktok', '7527453781764689207', 'טיקטוק 2'], ['tiktok', '7527476667770522893', 'טיקטוק 3'], ['instagram', 'DdpAtTHkvgk', 'אינסטגרם 2'], ['instagram', 'De7MnxIgl05', 'אינסטגרם 3']];
+const V = [['tiktok', '7365557009980181802', 'טיקטוק 1', 'officialqueensimba'], ['instagram', 'DMNbY-TRBlZ', 'אינסטגרם 1'], ['tiktok', '7532128706823867670', 'טיקטוק 2', 'theyachtweek'], ['tiktok', '7390309745636232481', 'טיקטוק 3', 'theyachtweek'], ['instagram', 'DdpAtTHkvgk', 'אינסטגרם 2'], ['instagram', 'De7MnxIgl05', 'אינסטגרם 3']];
 const HINT = { loading: 'טוען…', preview: 'נגיעה לקול', cover: 'נגיעה לניגון', paused: 'נגיעה להמשך', error: 'הסרטון לא נטען' };
 const log = [], note = x => log.push(((performance.now() / 1000) | 0) + ' ' + x); let P = null;
-V.forEach(([src, id, name], i) => {
+V.forEach(([src, id, name, by], i) => {
   const t = document.createElement('button'); t.className = 'tile ' + (src === 'instagram' ? 'ig' : ''); t.innerHTML = `<span>${name}</span>`; t.onclick = () => open(i); $('#tiles').append(t);
   const c = document.createElement('div'); c.className = 'card'; c.dataset.src = src; c.dataset.vid = id; c.innerHTML = '<div class="cover"></div>' + (src === 'tiktok' ? '<button class="hit" aria-label="קול"></button>' : '') + '<div class="pill"></div>'; $('#feed').append(c);
   const h = c.querySelector('.hit'); if (h) h.onclick = () => { note(name + ' נגיעה'); P && P.tap(); };
-  if (src === 'tiktok' && !FK) fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent('https://www.tiktok.com/@x/video/' + id)).then(r => r.json()).then(j => { if (!/^https:/.test(j.thumbnail_url || '')) return; for (const p of [t, c.querySelector('.cover')]) { const m = new Image(); m.alt = ''; m.onerror = () => m.remove(); m.src = j.thumbnail_url; p.prepend(m); } }).catch(() => note(name + ' בלי שער'));
+  if (src === 'tiktok' && !FK) fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent('https://www.tiktok.com/@' + by + '/video/' + id)).then(r => r.json()).then(j => { if (!/^https:/.test(j.thumbnail_url || '')) return; for (const p of [t, c.querySelector('.cover')]) { const m = new Image(); m.alt = ''; m.onerror = () => m.remove(); m.src = j.thumbnail_url; p.prepend(m); } }).catch(() => note(name + ' בלי שער'));
 });
 function onState({ state, el }) { if (!el) return; const i = [...$('#feed').children].indexOf(el), src = el.dataset.src; note(V[i][2] + ' ' + state); el.classList.toggle('direct', state === 'tap'); el.querySelector('.pill').textContent = src === 'instagram' ? 'נגיעה על הסרטון לניגון' : state === 'tap' ? 'נגיעה נוספת לקול' : HINT[state] || ''; }
 function open(i) { $('#g').hidden = true; $('#feed').hidden = $('#back').hidden = false; const f = $('#feed'); f.style.scrollSnapType = 'none'; f.scrollTop = f.children[i].offsetTop; f.style.scrollSnapType = ''; const fr = x => 'fake.html?' + x; P = createPlayer(f, FK ? { onState, frame: { tiktok: fr, instagram: fr } } : { onState }); }
