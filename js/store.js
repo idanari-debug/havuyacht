@@ -35,6 +35,11 @@ export async function changePass(pass) { const row = await vaultRow(), salt = C.
 export function lock() { key = null; S.docs.clear(); S.loaded = false; emit(); }
 export async function signOut() { await flush(); const left = (await db.allOut()).length; if (left) throw new Error('יש ' + left + ' שינויים שעוד לא עלו. כדאי להתחבר לרשת לפני היציאה'); lock(); await api.signOut(); await db.wipe(); }
 
+// הטלפון נותק: מה שירד מהשרת נמחק מהמכשיר, ומה שעוד לא עלה נשמר למי שיחזור לאותו חשבון
+export async function forget() { S.docs.clear(); await db.replaceDocs([]); }
+// נכנס כאן אדם אחר: שינויים שמחכים שייכים לקודם, ואסור שיעלו בשם החדש
+export async function own(id) { const was = await db.kv.get('who'); if (was && was !== id) { await db.wipe(); S.docs.clear(); } if (was !== id) await db.kv.set('who', id); }
+
 // ---------- סנכרון ----------
 const count = async () => { const o = await db.allOut(); S.pending = o.length; S.failed = o.filter(x => x.failed).length; };
 export async function loadLocal() { for (const r of await db.allDocs()) { try { S.docs.set(r.id, await openRow(r)); } catch (e) { console.warn('decode', r.id); } } await count(); S.loaded = true; emit(); }

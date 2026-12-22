@@ -1,0 +1,85 @@
+"""כניסה, התקנה, חזרה לחשבון וניהול חברים, מול פונקציית השרת האמיתית במסד מקומי. שימוש: python3 tools/test_entry.py תיקיית_צילומים"""
+import sys,subprocess,os,json,tempfile,glob,shutil;sys.path.insert(0,'tools');import check_app as C
+from playwright.sync_api import sync_playwright
+out=sys.argv[1] if len(sys.argv)>1 else '/tmp/entry';os.makedirs(out,exist_ok=True)
+B=sorted(glob.glob('/usr/lib/postgresql/*/bin'))[-1];D=tempfile.mkdtemp();os.chmod(D,0o777);P='5597';CODE='TESTCODE1234'
+UA='Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1'
+def su(c):return subprocess.run(['su','postgres','-s','/bin/bash','-c',c],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+def sql(q,**v):
+    r=subprocess.run([B+'/psql','-h',D,'-p',P,'-U','postgres','-qtA','-v','ON_ERROR_STOP=1']+[x for k,w in v.items() for x in('-v',f'{k}={w}')],input=q,capture_output=True,text=True)
+    if r.returncode:raise Exception(r.stderr)
+    return r.stdout.strip()
+su(f"{B}/initdb -D {D}/db -U postgres -A trust && {B}/pg_ctl -D {D}/db -o '-p {P} -k {D}' -l {D}/log -w start");bad=[];n=[0];H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};lose=set()
+def ok(x,m):
+    print('✓' if x else '✗',m)
+    if not x:bad.append(m)
+try:
+    sql("create role anon nologin;create role authenticated nologin;create role service_role nologin;grant usage on schema public to anon;");sql(open('supabase/group.sql').read());sql(open('supabase/spotify.sql').read());sql(f"insert into havuyacht.groups(code_hash) values(encode(sha256('{CODE}'),'hex'))")
+    sv,u=C.serve('.')
+    def rpc(r):
+        q=r.request
+        if q.method=='OPTIONS':return r.fulfill(status=204,headers=H)
+        b=json.loads(q.post_data);res=sql("set role anon;select public.havuyacht_call(:'a',nullif(:'t',''),:'b'::jsonb);",a=b['a'],b=json.dumps(b['b']),t=b.get('t') or '')
+        if b['a'] in lose:lose.discard(b['a']);return r.abort()   # השרת ביצע, והתשובה אבדה בדרך
+        r.fulfill(content_type='application/json',headers=H,body=res)
+    with sync_playwright() as p:
+        b=C.launch(p);er=[]
+        def phone(url,icon=True,ua=UA):
+            c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True,user_agent=ua,service_workers='block',locale='he-IL',timezone_id='Asia/Jerusalem',permissions=['clipboard-read','clipboard-write'],reduced_motion='reduce')
+            if icon:c.add_init_script("Object.defineProperty(navigator,'standalone',{value:true})")
+            c.route('**/rest/v1/rpc/**',rpc);c.route('**/functions/v1/**',lambda r:r.fulfill(content_type='application/json',headers=H,body='{}'));c.route('**/wa.me/**',lambda r:r.fulfill(body='wa'))
+            g=c.new_page();g.on('pageerror',lambda e:er.append(str(e)));g.goto(url);g.wait_for_timeout(900);return g
+        def s(g,x):n[0]+=1;g.wait_for_timeout(300);g.screenshot(path=f'{out}/{n[0]:02d}_{x}.png');[er.append(f'{x}: {m}') for v,m in g.evaluate(C.JS) if v=='חמור' or 'ניגודיות' in m or 'חתוך' in m]
+        v=lambda g:g.evaluate("(document.querySelector('.gcard')||{dataset:{}}).dataset.v||(document.querySelector('.tabs')?'home':'')")
+        def tap(g,t):g.get_by_role('button',name=t).first.click();g.wait_for_timeout(900)
+        def reg(g,name):g.fill('[name=name]',name);g.click('.gcard .btn.pri');g.wait_for_timeout(1300)
+        def board(g):
+            g.click('#sv');g.wait_for_timeout(1800)
+            if g.get_by_text('דילוג').count():g.get_by_text('דילוג').click();g.wait_for_timeout(500)
+        def sync(g):g.evaluate("document.dispatchEvent(new Event('visibilitychange'))");g.wait_for_timeout(1300)
+        members=lambda w='':int(sql('select count(*) from havuyacht.members '+w))
+        L=u+'?live#i='+CODE
+        # מנהל
+        a=phone(L);ok(v(a)=='join' and not a.locator('[name=code]').count(),'מהסמל: ההזמנה כבר בפנים, רק שם');s(a,'join');reg(a,'עידן');board(a);ok(v(a)=='home','המנהל בפנים')
+        # התקנה מספארי
+        w=phone(L,False);ok(v(w)=='symbol' and CODE in w.url and not w.locator('[name=name]').count(),'בספארי: קודם סמל, וההזמנה נשארת בכתובת');s(w,'install')
+        z=phone(L,False,UA.replace(' Safari/604.1',''));ok('פותחים בספארי' in z.inner_text('.gcard'),'דפדפן פנימי: מפנה לספארי');s(z,'inside')
+        # הסמל נשמר בלי ההזמנה
+        d=phone(u+'?live');d.evaluate("t=>navigator.clipboard.writeText(t)",f'עולים לסיפון!\n\n{L}\n\n1. פותחים');s(d,'nocode');tap(d,'הדבקה');ok('ההזמנה התקבלה' in d.inner_text('.gcard'),'הדבקת כל ההודעה מוואטסאפ מזוהה')
+        lose.add('join');reg(d,'דני');ok('אין חיבור' in d.inner_text('.gcard'),'הקליטה נפלה בזמן ההרשמה');s(d,'offline');d.reload();d.wait_for_timeout(900);reg(d,'דני');ok(d.locator('#sv').count()==1 and members()==2,'ניסיון נוסף: אותו חשבון, בלי "שם תפוס"');board(d)
+        # נרשם בספארי ואז התקין
+        w2=phone(L,False);tap(w2,'להמשיך בדפדפן');reg(w2,'נועה');board(w2);ok(v(w2)=='home','אפשר גם בלי סמל');w2.evaluate("sessionStorage.clear()");w2.reload();w2.wait_for_timeout(1200);ok(v(w2)=='symbol' and '#m=' in w2.url,'מי שרשום בספארי מקבל מעבר לסמל');s(w2,'move')
+        i2=phone(w2.url);i2.wait_for_timeout(2500);ok(v(i2)=='home' and members()==3 and '#m' not in i2.url,'הסמל נפתח מחובר לאותו חשבון');s(i2,'moved')
+        # שם תפוס, וחזרה מטלפון חדש
+        t=phone(L);reg(t,'דני');ok(v(t)=='taken','שם תפוס: שואלים אם זה אותו אדם');s(t,'taken');tap(t,'זה החשבון שלי');ok(v(t)=='wait','מחכים לאישור');pin=t.inner_text('.pnum').strip();s(t,'wait');t.reload();t.wait_for_timeout(900);ok(v(t)=='wait' and t.inner_text('.pnum').strip()==pin,'סגירה ופתיחה: אותה בקשה')
+        sync(a);ok('דני: בקשה לחזור' in a.inner_text('#now'),'המנהל רואה את זה בבית');s(a,'home');a.click('.tabs [data-k=home]');a.click('#gear');a.wait_for_timeout(500);s(a,'sys');a.click('[data-k=crew]');a.wait_for_timeout(500);ok(pin in a.inner_text('#main'),'אותו מספר אצל המנהל');s(a,'crew')
+        tap(a,'לאשר');t.wait_for_timeout(6500);ok(v(t)=='home' and members()==3,'אחרי אישור נפתח לבד, אותו חשבון');sync(d);d.wait_for_timeout(600);ok(v(d)=='join' and 'נותק' in d.inner_text('.gcard'),'הטלפון הישן נותק');ok(d.evaluate("(async()=>{const x=await import('/js/db.js');return (await x.allDocs()).length})()")==0,'והנתונים נמחקו ממנו');s(d,'dropped')
+        # בלי לזכור את השם המדויק, ודחייה
+        d.reload();d.wait_for_timeout(900);tap(d,'כבר נרשמתי פעם') if CODE in json.dumps(d.evaluate("localStorage.getItem('havuyacht-live.gate')||''")) else (d.fill('[name=code]',CODE),tap(d,'כבר נרשמתי פעם'));ok(v(d)=='who' and 'עידן' not in d.inner_text('.nms'),'רשימת שמות, בלי המנהל');s(d,'who');tap(d,'נועה');sync(a);tap(a,'לא לאשר');d.wait_for_timeout(5500);ok('לא אושרה' in d.inner_text('.gcard'),'דחייה חוזרת למסך הכניסה')
+        # כסף: מי שעזב
+        a.evaluate("k=>{}",0);ids=dict(x.split('|') for x in sql("select name||'|'||id from havuyacht.members").split('\n'))
+        a.click('.tabs [data-k=money]');a.click('.dock .btn');a.wait_for_timeout(500);a.fill('[name=s]','300');a.fill('[name=t]','דלק');a.click('[data-n=cur] [data-v=ILS]');a.click('[data-cta]');a.wait_for_timeout(1200)
+        i2.click('.tabs [data-k=lists]');i2.wait_for_timeout(500);i2.click('.dock .btn');i2.wait_for_timeout(500);i2.fill('[name=t]','רמקול');i2.click('[data-cta]');i2.wait_for_timeout(1000);i2.get_by_role('button',name='עליי').last.click();i2.wait_for_timeout(2200);sync(a)
+        a.click('.tabs [data-k=money]');a.wait_for_timeout(400);ok('200' in a.inner_text('#bal'),'שלושה: מגיע למנהל 200')
+        def crew():a.click('.tabs [data-k=home]');a.click('#gear');a.wait_for_timeout(400);a.click('[data-k=crew]');a.wait_for_timeout(500)
+        crew();tap(a,'נועה');s(a,'one');tap(a,'להסיר מהחבורה');s(a,'leave');a.click('[data-w="1"]');a.wait_for_timeout(1500);s(a,'left');a.click('.tabs [data-k=money]');a.wait_for_timeout(400);ok('200' in a.inner_text('#bal'),'עזבה ונשארה בחישוב: 200');a.click('.tabs [data-k=lists]');a.wait_for_timeout(400);ok(a.get_by_role('button',name='עליי').count()>0,'מה שלקחה חזר להיות פנוי')
+        sync(i2);ok(v(i2)=='join','אין לה גישה')
+        crew();tap(a,'נועה');tap(a,'להחזיר לחבורה');tap(a,'נועה');tap(a,'להסיר מהחבורה');a.click('[data-w="0"]');a.wait_for_timeout(1500);a.click('.tabs [data-k=money]');a.wait_for_timeout(400);ok('150' in a.inner_text('#bal'),'לא באה לטיול: מתחלק בין שניים, 150');ok(sql("select count(*) from havuyacht.docs where deleted_at is null and body->>'type'='gear'")=='1','שום רישום לא נמחק')
+        a.click('.tabs [data-k=home]');a.wait_for_timeout(500);ok(a.locator('.hero .prs').count()==2,'על הסיפון נשארו שניים')
+        crew();tap(a,'דני');tap(a,'לתקן את השם');a.fill('[name=n]','דניאל');a.click('.panel .pri');a.wait_for_timeout(1300);ok('דניאל' in a.inner_text('#main'),'תיקון שם');sync(t);ok(v(t)=='home','ומי שתוקן נשאר בפנים')
+        tap(a,'להזמין לחבורה');a.fill('[name=c]','WRONGCODE123');a.click('[data-cp]');a.wait_for_timeout(700);ok('לא נכון' in a.inner_text('.panel'),'קוד שגוי בהזמנה נתפס');a.fill('[name=c]',CODE);a.click('[data-cp]');a.wait_for_timeout(700);s(a,'invite');m=a.evaluate("navigator.clipboard.readText()");ok('?live#i='+CODE in m and 'שיתוף' in m,'הודעת ההזמנה הועתקה');a.keyboard.press('Escape');a.wait_for_timeout(500)
+        old=a.evaluate("localStorage.getItem('havuyacht-live.member')");lose.add('rotate');tap(a,'עידן');tap(a,'לנתק את שאר');tap(a,'לנתק');a.wait_for_timeout(500);sync(a);sync(a);ok(v(a)=='home' and a.evaluate("localStorage.getItem('havuyacht-live.member')")!=old,'החלפת מפתח שהתשובה עליה אבדה: המנהל נשאר בפנים')
+        crew();tap(a,'דניאל');tap(a,'הטלפון אבד');tap(a,'לנתק');sync(t);ok(v(t)=='join','ניתוק טלפון שאבד')
+        # הרשאות של חבר רגיל
+        x=phone(L);reg(x,'גל');board(x);x.click('#gear');x.wait_for_timeout(500);ok(x.locator('[data-k=crew]').count()==0,'חבר רגיל לא רואה ניהול');
+        # קישור ישן בסמל לא מנתק חיבור שעובד
+        x.goto(u+'?live#m='+x.evaluate("btoa(JSON.stringify(['x','bad']))"));x.reload();x.wait_for_timeout(1500);ok(v(x)=='home','קישור ישן בכתובת הסמל לא מנתק')
+        # הדגם
+        q=phone(u);ok(q.input_value('[name=code]')=='DEMO','הדגם נשאר כמו שהיה');q.fill('[name=code]',f'הזמנה {L} שלום');q.wait_for_timeout(1500);ok('live' in q.url and 'ההזמנה התקבלה' in q.inner_text('.gcard'),'הדבקת הזמנה בדגם מעבירה לאמיתי')
+        # לילה ומסך קטן
+        for nm,vp in(('small',{'width':320,'height':568}),('night',{'width':390,'height':844})):
+            w.set_viewport_size(vp);w.evaluate("l=>Look.set(l)",'night' if nm=='night' else 'day');s(w,'install_'+nm)
+        ok(not er,'בלי שגיאות '+'\n'.join(dict.fromkeys(er)));b.close()
+finally:
+    su(f"{B}/pg_ctl -D {D}/db -m immediate stop");shutil.rmtree(D,ignore_errors=True)
+print('נכשל:' if bad else 'עבר',bad or '');sys.exit(1 if bad else 0)

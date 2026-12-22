@@ -1,32 +1,57 @@
 // שרת לכמה אנשים: קוד הזמנה ושם, בלי מייל ובלי סיסמה. פונקציה אחת בשרת, והיא בודקת כל בקשה.
 import { CONFIG } from './config.js';
 import { ApiError } from './error.js';
-const TKEY = CONFIG.id + '.member';
-let me = null; try { me = JSON.parse(localStorage.getItem(TKEY) || 'null'); } catch (e) {}
-const keep = m => { me = m; try { m ? localStorage.setItem(TKEY, JSON.stringify(m)) : localStorage.removeItem(TKEY); } catch (e) {} };
+const TKEY = CONFIG.id + '.member', MKEY = CONFIG.id + '.crew', GKEY = CONFIG.id + '.gate';
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }, hold = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch (e) {} };
+let me = load(TKEY, null);
+const keep = m => { me = m; hold(TKEY, m); if (!m) { members = []; admin = false; backs = []; hold(MKEY, null); } };
 export const hasSession = () => !!me;
 export const needsCode = () => false;
 export const userId = () => me && me.id;
+export const myName = () => (me && me.name) || '';
 export const token = () => me && me.token;
+// שמות החברים נשמרים גם במכשיר, כדי שהפתיחה תדע מיד מי על הסיפון, גם בלי קליטה
+export let members = me ? load(MKEY, []) : [];
+// רק אצל מי שמנהל: הרשאת ניהול, ובקשות של חברים לחזור מטלפון אחר. השרת בודק שוב כל פעולה
+export let admin = false, backs = [];
 async function call(a, b = {}) {
-  let r, j = null;
-  try { r = await fetch(`${CONFIG.url}/rest/v1/rpc/${CONFIG.table}_call`, { method: 'POST', headers: { apikey: CONFIG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ a, t: me ? me.token : null, b }) }); }
+  const t = me ? me.token : null; let r, j = null;
+  try { r = await fetch(`${CONFIG.url}/rest/v1/rpc/${CONFIG.table}_call`, { method: 'POST', headers: { apikey: CONFIG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ a, t, b }) }); }
   catch (e) { throw new ApiError(0, 'אין חיבור לרשת'); }
   try { j = await r.json(); } catch (e) {}
-  if (!r.ok) throw new ApiError(r.status, 'השרת החזיר שגיאה (' + r.status + ')');
-  if (j && j.error) { if (j.status === 401) keep(null); throw new ApiError(j.status || 400, j.error); }
+  if (!r.ok || !j) throw new ApiError(r.ok ? 500 : r.status, 'השרת החזיר שגיאה (' + r.status + ')');
+  if (j.error) {
+    if (j.status === 401 && me) {
+      // המפתח הוחלף, והתשובה על זה לא הגיעה: עוברים למפתח החדש. תשובה ישנה לא מנתקת מפתח חדש
+      if (me.token === t && me.next) { keep({ ...me, token: me.next, next: undefined }); return call(a, b); }
+      if (me.token !== t) return call(a, b); keep(null);
+    }
+    throw Object.assign(new ApiError(j.status || 400, j.error), { taken: j.taken });
+  }
   return j;
 }
-export async function join(code, name) { const j = await call('join', { code: code.trim().toUpperCase(), name: name.trim() }); keep({ id: j.id, token: j.token, name: name.trim() }); }
+// ---------- כניסה ----------
+// המפתח האישי נוצר כאן ונשמר לפני השליחה. אם הקליטה נפלה באמצע, ניסיון נוסף מזהה שכבר נרשמנו
+export let door = load(GKEY, {});
+export const setDoor = d => { door = d ? { ...door, ...d } : {}; hold(GKEY, d ? door : null); };
+const key = () => { if (!door.key) setDoor({ key: [...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join('') }); return door.key; };
+export async function join(code, name) { const n = name.trim(), j = await call('join', { code: code.trim().toUpperCase(), name: n, key: key() }); keep({ id: j.id, token: j.token, name: j.name || n }); setDoor(null); }
+// מי שכבר נרשם: בוחרים את השם, ומחכים לאישור. הטלפון הקודם מתנתק ברגע שמאשרים
+export const names = code => call('who', { code });
+export async function askBack(code, id, name) { const j = await call('back', { code, id, key: key() }); setDoor({ back: { id, name, pin: j.pin } }); }
+export async function checkBack() { const j = await call('wait', { key: key() }); if (j.state === 'ok') { keep({ id: j.id, token: door.key, name: j.name }); setDoor(null); } return j.state; }
 // קישור אישי למעבר בין מכשירים. מי שמחזיק בו נכנס בשם החבר, ולכן הוא סודי כמו סיסמה
-export const moveLink = () => location.origin + location.pathname + '?live#m=' + btoa(JSON.stringify([me.id, me.token]));
-export async function acceptMove(hash) { const [id, token] = JSON.parse(atob(hash)); const was = me; me = { id, token }; try { const j = await call('me'); keep({ id, token, name: j.name }); } catch (e) { me = was; throw e; } }
-export async function signOut() { keep(null); members = []; try { localStorage.removeItem(MKEY); } catch (e) {} }
-// שמות החברים נשמרים גם במכשיר, כדי שהפתיחה תדע מיד מי על הסיפון, גם בלי קליטה
-const MKEY = CONFIG.id + '.crew'; let mem = []; try { mem = (me && JSON.parse(localStorage.getItem(MKEY))) || []; } catch (e) {}
-export let members = mem;
+export const moveHash = () => '#m=' + btoa(JSON.stringify([me.id, me.token]));
+export const moveLink = () => location.origin + location.pathname + '?live' + moveHash();
+export async function acceptMove(hash) { let id, tok; try { [id, tok] = JSON.parse(atob(hash)); } catch (e) { throw new ApiError(400, 'הקישור האישי לא תקף'); } const was = me, crew = members; me = { id, token: tok }; try { const j = await call('me'); keep({ id: j.id, token: tok, name: j.name }); setDoor(null); } catch (e) { keep(was); members = crew; throw e; } }
+export async function signOut() { keep(null); }
+// ---------- ניהול החבורה ----------
+export const manage = (a, b) => call(a, b);
+// מפתח חדש לעצמי. החדש נשמר לפני השליחה, ולכן ניתוק באמצע לא משאיר אותי בחוץ
+export async function rotate() { const k = [...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join(''); keep({ ...me, next: k }); try { await call('rotate', { key: k }); } catch (e) { if (e.status) keep({ ...me, next: undefined }); throw e; } keep({ ...me, token: k, next: undefined }); }
+// ---------- נתונים ----------
 export async function listDocs() {
   const out = [];
-  for (let off = 0; ; off += 1000) { const j = await call('list', { off }); members = j.members; try { localStorage.setItem(MKEY, JSON.stringify(members)); } catch (e) {} out.push(...j.docs); if (j.docs.length < 1000) return out; }
+  for (let off = 0; ; off += 1000) { const j = await call('list', { off }); members = j.members; admin = !!j.admin; backs = j.backs || []; hold(MKEY, members); out.push(...j.docs); if (j.docs.length < 1000) return out; }
 }
 export async function upsertDocs(rows) { return call('put', { rows }); }
