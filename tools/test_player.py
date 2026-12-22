@@ -1,9 +1,9 @@
-"""בודק: אף פעם לא שני נגנים, קובץ מתנגן לבד עם קול ונשאר כך, קישור מתנגן רק אחרי נגיעה, ושקט אחרי כל יציאה."""
+"""בודק: אף פעם לא שני נגנים, קובץ מתנגן לבד עם קול ונשאר כך, קישור זז בלי קול ומקבל קול בנגיעה, ושקט אחרי כל יציאה."""
 import sys,subprocess,os;sys.path.insert(0,'tools');import check_app as C
 from playwright.sync_api import sync_playwright
 for n,f in((1,440),(2,660)):subprocess.run(['ffmpeg','-y','-loglevel','error','-f','lavfi','-i','color=c=teal:s=180x320:d=3','-f','lavfi','-i',f'sine=f={f}:d=3','-c:v','libvpx','-c:a','libopus',f'/tmp/p{n}.webm'],check=True)
 sv,u=C.serve('.')
-FAKE="<script>const s=(type,value)=>parent.postMessage({type,value,'x-tiktok-player':true},'*');onmessage=e=>{const t=e.data.type;parent.postMessage({log:t},'*');if(t==='play')s('onStateChange',1);if(t==='pause')s('onStateChange',2)};s('onPlayerReady');s('onStateChange',1)</script>"
+FAKE="<script>const s=(type,value)=>parent.postMessage({type,value,'x-tiktok-player':true},'*');onmessage=e=>{const t=e.data.type;parent.postMessage({log:t},'*');if(t==='unMute'){if(location.search.includes('block'))s('onStateChange',2);else s('onMute',null)}if(t==='play')s('onStateChange',1);if(t==='pause')s('onStateChange',2)};s('onPlayerReady');s('onStateChange',1)</script>"
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None);c=b.new_context(viewport={'width':390,'height':800});g=c.new_page();er=[];g.on('pageerror',lambda e:er.append(str(e)))
     c.route('**/fake.html*',lambda r:r.fulfill(content_type='text/html',body=FAKE))
@@ -19,7 +19,7 @@ with sync_playwright() as p:
     def ok(x,m):print('✓' if x else '✗',m);assert x,m
     g.wait_for_timeout(900);ok(st()=='playing' and v()=={'on':True,'snd':True},'קובץ מתחיל לבד, עם קול')
     to(1);ok(v()=={'on':True,'snd':True} and n()==1,'הקובץ הבא: שוב לבד, שוב עם קול')
-    g.evaluate('log.length=0');to(2);ok(st()=='cover' and n()==1 and 'unMute' not in g.evaluate('log'),'קישור: תמונת שער ושקט')
+    g.evaluate('log.length=0');to(2);ok(st()=='preview' and n()==1 and 'unMute' not in g.evaluate('log'),'קישור: זז לבד, בלי קול')
     g.evaluate('P.tap()');g.wait_for_timeout(150);ok(st()=='playing' and 'unMute' in g.evaluate('log'),'נגיעה אחת: מתנגן עם קול')
     g.evaluate('P.tap()');g.wait_for_timeout(150);ok(st()=='paused','נגיעה נוספת: עוצר')
     to(3);ok(v()=={'on':True,'snd':True} and n()==1,'חזרה לקובץ אחרי קישור: הקול נשאר');to(4);ok(st()=='tap' and n()==1,'אינסטגרם: מחכה ללחיצה עליו')
@@ -30,5 +30,7 @@ with sync_playwright() as p:
     h=lambda x:g.evaluate("x=>{Object.defineProperty(document,'hidden',{value:x,configurable:true});document.dispatchEvent(new Event('visibilitychange'))}",x)
     h(True);ok(n()==0,'יציאה מהאפליקציה: שקט');h(False);g.wait_for_timeout(500);ok(n()==1,'חזרה: ממשיך')
     g.evaluate("r.insertAdjacentHTML('beforeend','<div style=\"height:640px;margin:20px\" data-src=\"outside\" data-vid=\"x\"></div><div style=\"height:640px;margin:20px\" data-src=\"file\" data-vid=\"/missing.webm\"></div>');P.refresh()")
+    g.evaluate("r.insertAdjacentHTML('beforeend','<div style=\"height:640px;margin:20px\" data-src=\"tiktok\" data-vid=\"block\"></div>');P.refresh()")
+    to(17);ok(st()=='preview','סרטון חסום: זז בלי קול');g.evaluate('P.tap()');g.wait_for_timeout(300);ok(st()=='tap' and n()==1,'האייפון חסם קול: הנגיעה הבאה עוברת לנגן שלהם')
     to(15);ok(st()=='outside' and n()==0,'סרטון חיצוני: כרטיס בלי נגן');to(16);ok(st()=='error' and n()==0,'קובץ שלא נטען: עובר לכרטיס הסבר, לא נתקע');to(1);ok(v()=={'on':True,'snd':True},'והבא אחריו מתנגן כרגיל')
     g.evaluate("window.VV=document.querySelector('video');document.body.innerHTML='<p>מסך אחר'");g.wait_for_timeout(400);ok(n()==0 and g.evaluate("!VV||VV.paused"),'מעבר למסך אחר: שקט');ok(not er,'בלי שגיאות '+str(er));b.close()

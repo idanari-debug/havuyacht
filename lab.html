@@ -1,42 +1,41 @@
-<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="בדיקות"><link rel="manifest" href="lab.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><title>בדיקות לטלפון</title><link rel="stylesheet" href="css/theme.css"><style>
-*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#041D24}body{color:#fff;font:18px/1.45 var(--f-body);-webkit-user-select:none;user-select:none}[hidden]{display:none!important}
-button{font:inherit;font-weight:800;min-height:56px;border:0;border-radius:16px;background:#FFC54A;color:#3A2600;padding:0 22px;width:100%}button:disabled{opacity:.45}
-.pg{position:fixed;inset:0;background:#041D24;display:grid;align-content:center;gap:16px;padding:calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 24px);z-index:9;overflow:auto}.pg h1{font-size:34px;line-height:1.1;margin:0}.pg p{margin:0}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}input[type=file]{font:inherit;color:#fff;width:100%;min-height:50px}#sum{font-size:14px;white-space:pre-wrap;-webkit-user-select:text;user-select:text}
-#stage{position:fixed;inset:0;overflow:hidden}.s{position:absolute;inset:0;transition:transform .32s cubic-bezier(.22,1,.36,1)}.s iframe,.s video{width:100%;height:100%;border:0;background:#000;object-fit:contain}#catch{position:absolute;inset:0;z-index:3;touch-action:none}#tip{position:absolute;z-index:4;right:16px;left:16px;bottom:calc(env(safe-area-inset-bottom) + 20px);background:#041D24e6;border-radius:18px;padding:14px 18px;text-align:center;font-weight:700;pointer-events:none}
-</style></head><body><div id="stage"></div><div id="catch" hidden></div><div id="tip" hidden></div>
-<section class="pg" id="a"><h1>בדיקת קול 2</h1><p>ארבעה ניסיונות קצרים, כל אחד פותר את ההשתקה בדרך אחרת. בכל ניסיון: לוחצים "התחלה", מחליקים למעלה פעמיים, ועונים אם היה קול <b>בלי ללחוץ על כלום</b>.</p><p>להגביר את הטלפון, ולוודא שהוא לא על שקט.</p><button id="go">מתחילים</button></section>
-<section class="pg" id="b" hidden><h1 id="bt"></h1><p id="bp">טוען…</p><button id="st" disabled>התחלה</button><button id="sk" style="background:none;color:#fff;border:1.5px solid #fff6">לא נטען, לדלג</button></section>
-<section class="pg" id="c" hidden><h1>היה קול?</h1><p>בסרטון השני ובשלישי, בלי ללחוץ על כלום.</p><button data-r="בשניהם">כן, בשניהם</button><button data-r="רק באחד">רק באחד</button><button data-r="לא">לא, הם היו מושתקים</button><button data-r="לא התחלפו">הסרטון לא התחלף</button></section>
-<section class="pg" id="d" hidden><h1>זהו, תודה</h1><button id="copy">העתקת התוצאות</button><p id="sum"></p></section>
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#041D24"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="בדיקות"><link rel="manifest" href="lab.webmanifest"><link rel="apple-touch-icon" href="icons/icon-180.png"><title>ניסיון הפיד</title><link rel="stylesheet" href="css/theme.css"><style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:#041D24}body{color:#fff;font:17px/1.45 var(--f-body);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+button{font:inherit;font-weight:800;min-height:54px;border:0;border-radius:16px;background:#FFC54A;color:#3A2600;padding:0 20px;cursor:pointer}
+.pg{position:fixed;inset:0;overflow:auto;padding:calc(env(safe-area-inset-top) + 22px) 16px calc(env(safe-area-inset-bottom) + 96px)}h1{font-size:32px;line-height:1.1;margin:0 0 8px}p{margin:0 0 16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tile{position:relative;aspect-ratio:3/4;padding:0;border-radius:18px;overflow:hidden;background:linear-gradient(160deg,#1C7C8C,#0A3A46);color:#fff;text-align:start}.tile.ig{background:linear-gradient(160deg,#E7774F,#7A2F5C)}
+.tile img,.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.tile span{position:absolute;inset:auto 0 0;padding:34px 12px 11px;background:linear-gradient(transparent,#000b);font-size:16px;line-height:1.25}
+.bar{position:fixed;inset:auto 16px calc(env(safe-area-inset-bottom) + 18px)}.bar button,.q button{width:100%}
+#feed{position:fixed;inset:0;overflow-y:scroll;scroll-snap-type:y mandatory;background:#000;overscroll-behavior:contain;scrollbar-width:none}#feed::-webkit-scrollbar{display:none}
+.card{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#000}.card iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .25s}.card[data-live] iframe,.card[data-src=instagram] iframe{opacity:1}
+.card[data-src=instagram] iframe{inset:calc(env(safe-area-inset-top) + 72px) 10px calc(env(safe-area-inset-bottom) + 84px);width:calc(100% - 20px);height:calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 156px);border-radius:18px;background:#fff}
+.cover{position:absolute;inset:0;transition:opacity .25s;background:linear-gradient(160deg,#0A3A46,#041D24)}.card[data-live] .cover{opacity:0}.hit{position:absolute;inset:0;z-index:2;background:none;border-radius:0;width:100%;height:100%}.card.direct .hit{pointer-events:none}
+.pill{position:absolute;z-index:3;inset-inline:0;bottom:calc(env(safe-area-inset-bottom) + 26px);margin:auto;width:max-content;max-width:88%;background:#041D24e6;border-radius:99px;padding:11px 20px;font-weight:800;pointer-events:none;text-align:center}.pill:empty{display:none}
+#back{position:fixed;z-index:5;top:calc(env(safe-area-inset-top) + 12px);inset-inline-start:14px;min-height:46px;background:#041D24e6;color:#fff;border-radius:99px}
+.q{display:grid;gap:10px;align-content:center;min-height:100%}.q h1{margin-bottom:10px}#sum{font-size:14px;white-space:pre-wrap;-webkit-user-select:text;user-select:text;opacity:.8}
+</style></head><body>
+<section class="pg" id="g"><h1>ניסיון הפיד</h1><p>להגביר את הטלפון, ולבחור סרטון.</p><div class="grid" id="tiles"></div><div class="bar"><button id="end">סיימתי, לשאלות</button></div></section>
+<div id="feed" hidden></div><button id="back" hidden>חזרה לרשת</button>
+<section class="pg" id="q" hidden><div class="q" id="qq"></div></section>
 <script type="module">
-const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), FK = Q.get('fake'), IDS = ['6718335390845095173', '7527453781764689207', '7527476667770522893'];
-const url = (id, q) => (FK ? 'fake.html?' : 'https://www.tiktok.com/player/v1/') + id + (FK ? '&' : '?') + (q || 'autoplay=1&muted=1') + '&rel=0&loop=1';
-const res = []; let M = -1, i = 0, F = [], own = null, notes = [], vid = null, moving = false;
-const show = id => { for (const x of ['a', 'b', 'c', 'd']) $('#' + x).hidden = x !== id; $('#catch').hidden = $('#tip').hidden = !!id; };
-const act = () => F.forEach(f => { f.go = 1; });
-const say = (f, type, value) => f.contentWindow && f.contentWindow.postMessage({ type, value, 'x-tiktok-player': true }, '*');
-addEventListener('message', e => { const f = F.find(x => x.contentWindow === e.source), m = e.data; if (!f || !m || !m['x-tiktok-player']) return; if (m.type === 'onPlayerReady') { f.rd = 1; say(f, 'play'); setTimeout(ready, 1500); } if (!f.go && m.type === 'onStateChange' && m.value === 1) { say(f, 'pause'); f.ready = 1; ready(); } if (m.type === 'onStateChange') f.st = m.value; if (m.type === 'onMute') f.mu = m.value; if (m.type === 'onCurrentTime') { f.t = m.value.currentTime; f.d = m.value.duration; } if (m.type === 'onPlayerError') f.er = m.value && m.value.errorCode; });
-const mk = (n, src) => { const s = document.createElement('div'); s.className = 's'; s.style.transform = `translateY(${n * 100}%)`; const f = document.createElement('iframe'); f.allow = 'autoplay; fullscreen; encrypted-media'; f.src = src; s.append(f); $('#stage').append(s); F.push(f); return f; };
-const slide = () => document.querySelectorAll('.s').forEach((s, n) => { s.style.transform = `translateY(${(n - i) * 100}%)`; });
-// כל דרך: need = כמה נגנים צריכים להיטען, start = בתוך הלחיצה, next = בתוך ההחלקה
-const W = [
-  { n: 'שלושה נגנים מוכנים, נפתחים בלחיצה הראשונה', need: 3, make() { IDS.forEach((x, n) => mk(n, url(x))); }, start() { say(F[0], 'unMute'); say(F[0], 'play'); [1, 2].forEach(n => { say(F[n], 'mute'); say(F[n], 'play'); setTimeout(() => { if (i < n) say(F[n], 'pause'); }, 500); }); }, next() { say(F[i - 1], 'pause'); say(F[i], 'seekTo', 0); say(F[i], 'unMute'); say(F[i], 'play'); slide(); } },
-  { n: 'שלושה נגנים מוכנים, כל אחד נפתח בהחלקה', need: 3, make() { IDS.forEach((x, n) => mk(n, url(x))); }, start() { say(F[0], 'unMute'); say(F[0], 'play'); }, next() { say(F[i - 1], 'pause'); say(F[i], 'unMute'); say(F[i], 'play'); slide(); } },
-  { n: 'נגן אחד שמחליף סרטון', need: 1, make() { mk(0, url(IDS[0])); }, start() { say(F[0], 'unMute'); say(F[0], 'play'); }, next() { const f = F[0]; f.st = f.mu = undefined; f.src = url(IDS[i], 'autoplay=1&muted=0'); } },
-  { n: 'רשימה בתוך נגן אחד', need: 1, make() { mk(0, url(IDS[0], 'autoplay=1&muted=1&playlist=' + IDS.slice(1).join(','))); }, start() { say(F[0], 'unMute'); say(F[0], 'play'); }, next() { const f = F[0]; if (f.d) say(f, 'seekTo', Math.max(0, f.d - .3)); } }];
-const ready = () => { if (M < 0 || $('#b').hidden) return; const n = F.filter(f => f.ready || f.rd).length; $('#bp').textContent = W[M].need ? `נטענו ${n} מתוך ${W[M].need}` : 'מוכן'; if (n >= W[M].need) $('#st').disabled = false; };
-const wipe = () => { F.forEach(f => { say(f, 'pause'); f.src = 'about:blank'; }); if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); vid = null; } F = []; $('#stage').innerHTML = ''; };
-const step = () => { wipe(); M++; i = 0; notes = []; if (M >= W.length) return end(); $('#bt').textContent = `ניסיון ${M + 1} מתוך 4`; $('#st').disabled = true; show('b'); W[M].make(); ready(); const m = M; setTimeout(() => { if (M === m && $('#st').disabled) { $('#st').disabled = false; $('#bp').textContent = 'אפשר להתחיל'; notes.push('בלי דיווח'); } }, 9000); };
-const snap = () => { const f = W[M].need === 1 ? F[0] : F[i]; return `${i + 1}:${f.st ?? '-'}/${f.mu ?? '-'}/${f.t ? f.t.toFixed(1) : '-'}${f.er ? '/' + f.er : ''}`; };
-const tip = () => { $('#tip').textContent = i < 2 ? `סרטון ${i + 1} מתוך 3. להחליק למעלה` : 'סרטון 3 מתוך 3. להקשיב רגע'; };
-$('#st').onclick = () => { act(); W[M].start(); show(null); tip(); const m = M; setTimeout(() => M === m && i === 0 && notes.push(snap()), 1400); };
-$('#sk').onclick = () => { res.push(`${M + 1}. ${W[M].n}: לא נטען`); step(); };
-addEventListener('keydown', e => { if (e.key === 'ArrowDown') go(); });
-let y0 = null; const C = $('#catch'); C.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; e.preventDefault(); }, { passive: false }); C.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
-C.addEventListener('touchend', e => { const d = y0 - e.changedTouches[0].clientY; y0 = null; if (d >= 40) go(); });
-const go = () => { if (!$('#catch') || $('#catch').hidden || i >= 2 || moving) return; moving = true; setTimeout(() => { moving = false; }, 700); i++; W[M].next(); tip(); const m = M, k = i; setTimeout(() => { if (M === m && i === k) notes.push(snap()); }, 2200); if (i === 2) setTimeout(() => { if (M === m) { const v = snap(); show('c'); wipeSoon = v; F.forEach(f => say(f, 'pause')); if (vid) vid.pause(); } }, 4500); };
-let wipeSoon = '';
-$('#c').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; res.push(`${M + 1}. ${W[M].n}: ${b.dataset.r} [${notes.join(' ')}]`); step(); };
-$('#go').onclick = step; const end = () => { M = -1; show('d'); $('#sum').textContent = 'סבב רביעי, קול\n' + res.join('\n'); };
-$('#copy').onclick = async () => { try { await navigator.clipboard.writeText($('#sum').textContent); $('#copy').textContent = 'הועתק'; } catch (e) { $('#copy').textContent = 'להעתיק ידנית מכאן'; } };
+import { createPlayer } from './js/player.js';
+const $ = s => document.querySelector(s), FK = new URLSearchParams(location.search).has('fake');
+const V = [['tiktok', '6718335390845095173', 'טיקטוק 1'], ['instagram', 'DMNbY-TRBlZ', 'אינסטגרם 1'], ['tiktok', '7527453781764689207', 'טיקטוק 2'], ['tiktok', '7527476667770522893', 'טיקטוק 3'], ['instagram', 'DdpAtTHkvgk', 'אינסטגרם 2'], ['instagram', 'De7MnxIgl05', 'אינסטגרם 3']];
+const HINT = { loading: 'טוען…', preview: 'נגיעה לקול', cover: 'נגיעה לניגון', paused: 'נגיעה להמשך', error: 'הסרטון לא נטען' };
+const log = [], note = x => log.push(((performance.now() / 1000) | 0) + ' ' + x); let P = null;
+V.forEach(([src, id, name], i) => {
+  const t = document.createElement('button'); t.className = 'tile ' + (src === 'instagram' ? 'ig' : ''); t.innerHTML = `<span>${name}</span>`; t.onclick = () => open(i); $('#tiles').append(t);
+  const c = document.createElement('div'); c.className = 'card'; c.dataset.src = src; c.dataset.vid = id; c.innerHTML = '<div class="cover"></div>' + (src === 'tiktok' ? '<button class="hit" aria-label="קול"></button>' : '') + '<div class="pill"></div>'; $('#feed').append(c);
+  const h = c.querySelector('.hit'); if (h) h.onclick = () => { note(name + ' נגיעה'); P && P.tap(); };
+  if (src === 'tiktok' && !FK) fetch('https://www.tiktok.com/oembed?url=' + encodeURIComponent('https://www.tiktok.com/@x/video/' + id)).then(r => r.json()).then(j => { if (!/^https:/.test(j.thumbnail_url || '')) return; for (const p of [t, c.querySelector('.cover')]) { const m = new Image(); m.alt = ''; m.onerror = () => m.remove(); m.src = j.thumbnail_url; p.prepend(m); } }).catch(() => note(name + ' בלי שער'));
+});
+function onState({ state, el }) { if (!el) return; const i = [...$('#feed').children].indexOf(el), src = el.dataset.src; note(V[i][2] + ' ' + state); el.classList.toggle('direct', state === 'tap'); el.querySelector('.pill').textContent = src === 'instagram' ? 'נגיעה על הסרטון לניגון' : state === 'tap' ? 'נגיעה נוספת לקול' : HINT[state] || ''; }
+function open(i) { $('#g').hidden = true; $('#feed').hidden = $('#back').hidden = false; const f = $('#feed'); f.style.scrollSnapType = 'none'; f.scrollTop = f.children[i].offsetTop; f.style.scrollSnapType = ''; const fr = x => 'fake.html?' + x; P = createPlayer(f, FK ? { onState, frame: { tiktok: fr, instagram: fr } } : { onState }); }
+$('#back').onclick = () => { P.destroy(); P = null; $('#feed').hidden = $('#back').hidden = true; $('#g').hidden = false; };
+const Q = [['טיקטוק: היה קול אחרי נגיעה אחת?', ['כן, בכולם', 'רק בחלק', 'רק אחרי נגיעה נוספת', 'לא היה קול']], ['אינסטגרם: היה קול אחרי נגיעה אחת?', ['כן, בכולם', 'רק בחלק', 'התנגן בלי קול', 'לא התנגן']], ['איך הרגישו הגלילה והמעבר?', ['חלק', 'סביר', 'נתקע']]], A = [];
+$('#end').onclick = () => { $('#g').hidden = true; $('#q').hidden = false; ask(); };
+function ask() { const n = A.length, q = $('#qq'); q.innerHTML = '';
+  const h = document.createElement('h1'); q.append(h);
+  if (n < Q.length) { h.textContent = Q[n][0]; Q[n][1].forEach(a => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => { A.push(a); ask(); }; q.append(b); }); return; }
+  h.textContent = 'זהו, תודה'; const sum = 'ניסיון הפיד\n' + Q.map((x, i) => x[0] + ' ' + A[i]).join('\n') + '\n' + navigator.userAgent.replace(/.*OS ([\d_]+).*/, 'מערכת $1') + '\n' + log.slice(-70).join(' | ');
+  const b = document.createElement('button'), s = document.createElement('div'); s.id = 'sum'; s.textContent = sum; b.textContent = 'העתקת התוצאות'; b.onclick = () => navigator.clipboard.writeText(sum).then(() => { b.textContent = 'הועתק. להדביק בשיחה'; }, () => { b.textContent = 'לא הועתק. לסמן את הטקסט ולהעתיק'; }); q.append(b, s); }
 </script></body></html>
