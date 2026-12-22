@@ -14,9 +14,9 @@ def rpc(r):
     r.fulfill(content_type='application/json',headers=H,body=json.dumps(b))
 def fake(mode):   # quiet: הקול נדלק בלי הודעה, והסוף בלי הודעה · block: האייפון עוצר, ורק נגיעה בנגן עצמו מפעילה
     return '''<body style="background:#357;margin:0;height:100vh"><script>const M="%s",s=(type,value)=>parent.postMessage({type,value,'x-tiktok-player':true},'*');let t=0,on=true,hot=false;
-onmessage=e=>{const k=e.data.type;if(k==='unMute'&&M==='block'&&!hot){on=false;s('onStateChange',2)}if(k==='play'&&(M!=='block'||hot)){on=true;s('onStateChange',1)}if(k==='pause'){on=false;s('onStateChange',2)}};
+onmessage=e=>{if(!up)return;const k=e.data.type;if(k==='unMute'&&M==='block'&&!hot){on=false;s('onStateChange',2)}if(k==='play'&&(M!=='block'||hot)){on=true;s('onStateChange',1)}if(k==='pause'){on=false;s('onStateChange',2)}};
 onclick=()=>{if(on){parent.postMessage({left:1},'*');window.open('https://example.com/');try{top.location='https://example.com/'}catch(e){}}else{hot=on=true;s('onStateChange',1)}};
-setTimeout(()=>{s('onPlayerReady');s('onStateChange',1)},200);setInterval(()=>{if(!on)return;t+=.25;if(t>=7){on=false;return}s('onCurrentTime',{currentTime:t,duration:7})},250)</script>'''%mode
+const D=M==='early'?1500:0;if(D)on=false;let up=!D;setTimeout(()=>{up=true;on=true;s('onPlayerReady');s('onStateChange',1)},D||200);setInterval(()=>{if(!on)return;t+=.25;if(t>=7){on=false;return}s('onCurrentTime',{currentTime:t,duration:7})},250)</script>'''%mode
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None);er=[]
     V=dict(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
@@ -42,12 +42,13 @@ with sync_playwright() as p:
     f=T+'/a/sw.js';x=open(f).read();open(f,'w').write(re.sub(r'havuyacht-v\d+','havuyacht-v9999',x));g.on('framenavigated',lambda e:nav.append(1));g.goto(u2+'?a=1');g.wait_for_timeout(9000)
     ok(len(nav)==1 and g.evaluate('__log')==['boot','intro','home'],f'אחרי עדכון: פתיחה אחת, בלי רענון ({len(nav)} טעינות, {g.evaluate("__log")})');k=g.evaluate("caches.keys()");ok(k==['havuyacht-v9999'],f'והגרסה החדשה נכנסה {k}');c.close()
     # הפיד
-    for mode in('quiet','block'):
+    for mode in('quiet','block','early'):
         c=b.new_context(**V,service_workers='block');c.route('**/*tiktok.com/**',lambda r:r.fulfill(status=200,content_type='text/html',body=fake(mode)));g=c.new_page();g.on('pageerror',lambda e:er.append(str(e)));pop=[];c.on('page',lambda q:pop.append(1) if q!=g else None)
         g.goto(u+'?demo');g.wait_for_selector('[name=name]');g.fill('[name=name]','דני');g.locator('.join .pri').click();g.wait_for_selector('#sv');g.wait_for_timeout(1500);g.locator('#sv').click();g.wait_for_timeout(3500);g.evaluate("document.querySelector('[data-s]')?.click()");g.wait_for_timeout(500);g.evaluate("window.left=0;addEventListener('message',e=>{if(e.data.left)left++});__app.A.tab('feed')")
         for i in(222,111):
             g.evaluate("__app.A.edit('reel')");g.wait_for_timeout(600);g.locator('form input:visible').last.fill(f'https://www.tiktok.com/@a/video/7000000000000000{i}');g.wait_for_timeout(300);g.evaluate("document.querySelector('form').requestSubmit()");g.wait_for_timeout(900)
         g.evaluate("__app.A.tab('home')");g.wait_for_timeout(300);g.evaluate("__app.A.tab('feed')");g.wait_for_timeout(300);g.click('[aria-label="מסך מלא"]');st=lambda:g.evaluate("(()=>{const l=document.querySelector('.reels>li[data-st]:not([data-st=\"\"])');return l?[l.querySelector('.vid').dataset.vid.slice(-3),l.dataset.st]:null})()");tap=lambda:g.touchscreen.tap(200,330)
+        if mode=='early':g.wait_for_timeout(600);tap();g.wait_for_timeout(300);tap();g.wait_for_timeout(1300);ok(st()[1]=='preview',f'נגיעה לפני שהנגן עלה: מחכים {st()}')
         g.wait_for_timeout(900);a=st();tap();g.wait_for_timeout(1700);q=st()
         if mode=='block':tap();g.wait_for_timeout(700);q2=st();ok(a[1]=='preview' and q[1]=='tap' and q2[1]=='playing',f'קול חסום: {a} {q} {q2}')
         else:ok(a[1]=='preview' and q[1]=='playing',f'קול בלי הודעה: {a} {q}')

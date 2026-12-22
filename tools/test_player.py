@@ -31,7 +31,7 @@ with sync_playwright() as p:
     h(True);ok(n()==0,'יציאה מהאפליקציה: שקט');h(False);g.wait_for_timeout(500);ok(n()==1,'חזרה: ממשיך')
     g.evaluate("r.insertAdjacentHTML('beforeend','<div style=\"height:640px;margin:20px\" data-src=\"outside\" data-vid=\"x\"></div><div style=\"height:640px;margin:20px\" data-src=\"file\" data-vid=\"/missing.webm\"></div>');P.refresh()")
     g.evaluate("r.insertAdjacentHTML('beforeend','<div style=\"height:640px;margin:20px\" data-src=\"tiktok\" data-vid=\"block\"></div>');P.refresh()")
-    to(17);ok(st()=='preview','סרטון חסום: זז בלי קול');g.evaluate('P.tap()');g.wait_for_timeout(300);ok(st()=='tap' and n()==1,'האייפון חסם קול: הנגיעה הבאה עוברת לנגן שלהם')
+    to(17);ok(st()=='preview','סרטון חסום: זז בלי קול');g.evaluate('P.tap()');g.wait_for_timeout(300);ok(st()=='preview' and n()==1,'האייפון חסם קול והסרטון רץ: הנגיעה נשארת אצלנו');g.evaluate('P.tap()');g.wait_for_timeout(300);ok(st()=='tap' and g.evaluate('log').__getitem__(-1)=='pause','נחסם שוב: עוצרים, והנגיעה הבאה עוברת לנגן שלהם')
     g.evaluate("r.insertAdjacentHTML('beforeend','<div style=\"height:640px;margin:20px\" data-src=\"tiktok\" data-vid=\"busy\"></div>');P.refresh()")
     to(18);ok(st()=='busy','טיקטוק עמוסה: הודעה זמנית');g.evaluate('P.tap()');g.wait_for_timeout(300);ok(st()=='busy' and n()==1,'נגיעה: מנסה שוב')
     to(15);ok(st()=='outside' and n()==0,'סרטון חיצוני: כרטיס בלי נגן');to(16);ok(st()=='error' and n()==0,'קובץ שלא נטען: עובר לכרטיס הסבר, לא נתקע');to(1);ok(v()=={'on':True,'snd':True},'והבא אחריו מתנגן כרגיל')
