@@ -1,0 +1,25 @@
+name: ios-lab
+on: { push: { branches: [ios-lab] } }
+permissions: { contents: read }
+jobs:
+  sound:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: |
+          mkdir -p Lab.app shots && cp ios-lab/Info.plist Lab.app/
+          xcrun -sdk iphonesimulator swiftc -swift-version 5 -target arm64-apple-ios17.0-simulator ios-lab/main.swift -o Lab.app/Lab
+          codesign -s - --force Lab.app
+      - name: run
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot $ID; xcrun simctl bootstatus $ID
+          xcrun simctl install $ID Lab.app
+          xcrun simctl launch --console-pty $ID app.havuyacht.lab > lab.log 2>&1 &
+          for i in $(seq 1 45); do sleep 6; xcrun simctl io $ID screenshot --type=jpeg shots/$(printf %02d $i).jpg >/dev/null 2>&1 || true; grep -q "LAB DONE" lab.log && break; done
+          grep LAB lab.log | cut -c1-600
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: lab, path: "lab.log\nshots", retention-days: 3 }
