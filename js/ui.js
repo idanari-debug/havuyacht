@@ -60,4 +60,4 @@ export async function saveFile(name, text) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
 }
 // בלי סינון סוגים: האייפון מאפיר קבצים תקינים. את הסוג בודקים לפי התוכן
-export const pickFile = () => new Promise(r => { const i = document.createElement('input'); i.type = 'file'; i.onchange = () => r(i.files[0] || null); i.oncancel = () => r(null); i.click(); });
+export const pickFile = () => new Promise(r => { const i = document.createElement('input'); i.type = 'file'; i.hidden = true; document.body.append(i); const end = f => { i.remove(); r(f); }; i.onchange = () => end(i.files[0] || null); i.oncancel = () => end(null); i.click(); });
