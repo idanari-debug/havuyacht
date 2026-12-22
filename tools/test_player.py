@@ -3,7 +3,7 @@ import sys,subprocess,os;sys.path.insert(0,'tools');import check_app as C
 from playwright.sync_api import sync_playwright
 for n,f in((1,440),(2,660)):subprocess.run(['ffmpeg','-y','-loglevel','error','-f','lavfi','-i','color=c=teal:s=180x320:d=3','-f','lavfi','-i',f'sine=f={f}:d=3','-c:v','libvpx','-c:a','libopus',f'/tmp/p{n}.webm'],check=True)
 sv,u=C.serve('.')
-FAKE="<script>const s=(type,value)=>parent.postMessage({type,value,'x-tiktok-player':true},'*');onmessage=e=>{const t=e.data.type;parent.postMessage({log:t},'*');if(t==='unMute'){if(location.search.includes('block'))s('onStateChange',2);else s('onMute',null)}if(t==='play')s('onStateChange',1);if(t==='pause')s('onStateChange',2)};s('onPlayerReady');s('onStateChange',1)</script>"
+FAKE="<script>const s=(type,value)=>parent.postMessage({type,value,'x-tiktok-player':true},'*');onmessage=e=>{const t=e.data.type;parent.postMessage({log:t},'*');if(t==='unMute'){if(location.search.includes('block'))s('onStateChange',2);else s('onMute',null)}if(t==='play')s('onStateChange',1);if(t==='pause')s('onStateChange',2)};s('onPlayerReady');if(location.search.includes('busy'))s('onPlayerError',{errorCode:2005});else s('onStateChange',1)</script>"
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None);c=b.new_context(viewport={'width':390,'height':800});g=c.new_page();er=[];g.on('pageerror',lambda e:er.append(str(e)))
     c.route('**/fake.html*',lambda r:r.fulfill(content_type='text/html',body=FAKE))
@@ -32,5 +32,7 @@ with sync_playwright() as p:
     g.evaluate("r.insertAdjacentHTML('beforeend','<div style=\"height:640px;margin:20px\" data-src=\"outside\" data-vid=\"x\"></div><div style=\"height:640px;margin:20px\" data-src=\"file\" data-vid=\"/missing.webm\"></div>');P.refresh()")
     g.evaluate("r.insertAdjacentHTML('beforeend','<div style=\"height:640px;margin:20px\" data-src=\"tiktok\" data-vid=\"block\"></div>');P.refresh()")
     to(17);ok(st()=='preview','סרטון חסום: זז בלי קול');g.evaluate('P.tap()');g.wait_for_timeout(300);ok(st()=='tap' and n()==1,'האייפון חסם קול: הנגיעה הבאה עוברת לנגן שלהם')
+    g.evaluate("r.insertAdjacentHTML('beforeend','<div style=\"height:640px;margin:20px\" data-src=\"tiktok\" data-vid=\"busy\"></div>');P.refresh()")
+    to(18);ok(st()=='busy','טיקטוק עמוסה: הודעה זמנית');g.evaluate('P.tap()');g.wait_for_timeout(300);ok(st()=='busy' and n()==1,'נגיעה: מנסה שוב')
     to(15);ok(st()=='outside' and n()==0,'סרטון חיצוני: כרטיס בלי נגן');to(16);ok(st()=='error' and n()==0,'קובץ שלא נטען: עובר לכרטיס הסבר, לא נתקע');to(1);ok(v()=={'on':True,'snd':True},'והבא אחריו מתנגן כרגיל')
     g.evaluate("window.VV=document.querySelector('video');document.body.innerHTML='<p>מסך אחר'");g.wait_for_timeout(400);ok(n()==0 and g.evaluate("!VV||VV.paused"),'מעבר למסך אחר: שקט');ok(not er,'בלי שגיאות '+str(er));b.close()

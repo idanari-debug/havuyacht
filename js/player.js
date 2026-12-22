@@ -11,6 +11,8 @@
 //   const p = createPlayer(gallery, { onState })     gallery = האלמנט שנגלל
 //   כרטיס:  <div data-src="file|tiktok|instagram|youtube" data-vid="כתובת הקובץ או מזהה"><!-- תמונת שער --></div>
 //   data-on נמצא על הכרטיס הנוכחי, data-live כשהסרטון באמת מתנגן ואפשר להסתיר את השער
+//   busy: טיקטוק חסמה לרגע בגלל עומס בקשות (2005). להציג "טיקטוק עמוסה, נגיעה לניסיון נוסף". זה זמני, לא לסמן את הסרטון כלא מתנגן
+//   data-ready כשהנגן נטען. באינסטגרם מציגים את הנגן רק אז, כדי שלא יהבהב
 //   מצבים: idle, loading, cover (מחכה לנגיעה), preview (זז בלי קול, להציג "נגיעה לקול"), tap (לחיצה על הנגן עצמו), playing, paused, error, outside
 //   p.tap() נגיעה בסרטון: מפעילה או עוצרת · p.refresh() אחרי שנוספו כרטיסים · p.stop() ו־p.resume() · p.sound(false) · p.destroy()
 //   p.playing() מחזיר true כשיש נגן: לא לבנות את המסך מחדש באותו רגע
@@ -24,20 +26,20 @@ const FIRST = { file: 'loading', tiktok: 'loading', youtube: 'cover', instagram:
 const V = document.createElement('video'); V.playsInline = true; V.setAttribute('playsinline', ''); V.loop = true; V.preload = 'auto';
 let primed = false; const prime = () => { if (primed) return; primed = true; if (!V.src) { const q = V.play(); q && q.catch(() => {}); } }; document.addEventListener('click', prime, true);
 export function createPlayer(root, { onState = () => {}, frame = FRAME, settle = 180 } = {}) {
-  const seen = new Map(); let cur = null, box = null, held = false, dead = false, sound = true, live = false, timer = 0, wait = 0, state = 'idle';
+  const seen = new Map(); let cur = null, box = null, held = false, dead = false, sound = true, live = false, timer = 0, wait = 0, slow = 0, state = 'idle';
   const set = s => { if (cur) cur.toggleAttribute('data-live', s === 'playing' || s === 'preview' || (s === 'tap' && live)); if (s !== state) { state = s; onState({ state, el: cur, sound }); } };
   const tell = type => { const f = box; if (!f || !f.contentWindow) return; const s = cur.dataset.src;
     if (s === 'tiktok') f.contentWindow.postMessage({ type, value: undefined, 'x-tiktok-player': true }, '*');
     if (s === 'youtube') f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: { play: 'playVideo', pause: 'pauseVideo', mute: 'mute', unMute: 'unMute' }[type], args: [] }), '*'); };
   function off() {
-    clearTimeout(timer); clearTimeout(wait); wait = 0; if (box) { if (box.tagName === 'VIDEO') { V.pause(); V.onplaying = V.onpause = V.onerror = null; } else { tell('pause'); box.src = 'about:blank'; } box.remove(); box = null; }
-    if (cur) { cur.removeAttribute('data-on'); cur.removeAttribute('data-live'); } cur = null; live = false; set('idle');
+    clearTimeout(timer); clearTimeout(slow); clearTimeout(wait); wait = 0; if (box) { if (box.tagName === 'VIDEO') { V.pause(); V.onplaying = V.onpause = V.onerror = null; } else { tell('pause'); box.src = 'about:blank'; } box.remove(); box = null; }
+    if (cur) { cur.removeAttribute('data-on'); cur.removeAttribute('data-live'); cur.removeAttribute('data-ready'); } cur = null; live = false; set('idle');
   }
   function on(el) {
     if (cur === el) return; off(); cur = el; el.setAttribute('data-on', ''); const { src, vid } = el.dataset;
     if (src === 'file') { box = V; el.append(V); V.muted = !sound; V.src = vid; V.onplaying = () => set('playing'); V.onpause = () => { if (cur === el) set('paused'); }; V.onerror = fail; run(); }
-    else if (src !== 'outside') { box = document.createElement('iframe'); box.allow = 'autoplay; fullscreen; encrypted-media'; box.allowFullscreen = true; box.title = 'סרטון'; box.src = frame[src](vid); el.append(box); }
-    set(FIRST[src]);
+    else if (src !== 'outside') { box = document.createElement('iframe'); box.allow = 'autoplay; fullscreen; encrypted-media'; box.allowFullscreen = true; box.title = 'סרטון'; const f = box; f.onload = () => { if (box === f) el.setAttribute('data-ready', ''); }; f.src = frame[src](vid); el.append(f); }
+    set(FIRST[src]); if (src === 'tiktok') slow = setTimeout(() => { if (cur === el && !live && state === 'loading') set('cover'); }, 6000);
   }
   const fail = () => { const el = cur; if (!el) return; off(); cur = el; el.setAttribute('data-on', ''); set('error'); };
   // אם האייפון בכל זאת חוסם קול, מנגנים מושתק ומחכים לנגיעה, ולא נתקעים על מסך שחור
@@ -47,11 +49,11 @@ export function createPlayer(root, { onState = () => {}, frame = FRAME, settle =
   const io = new IntersectionObserver(es => { es.forEach(e => { seen.set(e.target, e.intersectionRatio); if (e.target === cur && e.intersectionRatio < .5) off(); }); clearTimeout(timer); timer = setTimeout(pick, settle); }, { root, threshold: [0, .25, .5, .55, .75, 1] });
   const msg = e => { if (!box || e.source !== box.contentWindow) return; let m = e.data; if (typeof m === 'string') { try { m = JSON.parse(m); } catch (x) { return; } } if (!m || !m['x-tiktok-player']) return;
     if (cur.dataset.src !== 'tiktok') return; const v = m.value;
-    if (m.type === 'onPlayerReady' && !live) { tell('mute'); tell('play'); }
-    else if (m.type === 'onStateChange' && v === 1) { if (!live) set('preview'); else if (!wait && state !== 'tap') set('playing'); }
+    // לא שולחים play בלי נגיעה: הנגן מתחיל לבד מהכתובת
+    if (m.type === 'onStateChange' && v === 1) { if (!live) set('preview'); else if (!wait && state !== 'tap') set('playing'); }
     else if (m.type === 'onStateChange' && v === 2) { if (!live) set('cover'); else if (wait) refused(); else if (state !== 'tap') set('paused'); }
     else if (m.type === 'onMute' && v !== true && live && (wait || state === 'tap')) { calm(); set('playing'); }
-    else if (m.type === 'onPlayerError') { if (!v || v.errorCode !== 3002) fail(); else if (state !== 'playing') { if (live) refused(); else set('cover'); } } };
+    else if (m.type === 'onPlayerError') { if (v && v.errorCode === 2005) { calm(); live = false; set('busy'); } else if (!v || v.errorCode !== 3002) fail(); else if (state !== 'playing') { if (live) refused(); else set('cover'); } } };
   const calm = () => { clearTimeout(wait); wait = 0; }, refused = () => { calm(); if (box) set('tap'); };
   const vis = () => { if (document.hidden) off(); else { clearTimeout(timer); timer = setTimeout(pick, settle); } };
   addEventListener('message', msg); document.addEventListener('visibilitychange', vis); addEventListener('pagehide', off);
@@ -59,7 +61,7 @@ export function createPlayer(root, { onState = () => {}, frame = FRAME, settle =
   const api = {
     refresh() { root.querySelectorAll('[data-src][data-vid]').forEach(el => { if (!seen.has(el)) { seen.set(el, 0); io.observe(el); } }); },
     stop() { held = true; off(); }, resume() { held = false; pick(); }, playing: () => !!box, current: () => cur,
-    tap() { if (!box) return; const s = cur.dataset.src; if (s === 'instagram') return;
+    tap() { if (!box) return; const s = cur.dataset.src; if (s === 'instagram') return; if (state === 'busy') { const el = cur; off(); on(el); return; }
       if (box === V) { if (V.muted && sound) { V.muted = false; V.play().then(() => set('playing')).catch(() => {}); } else if (V.paused) run(); else V.pause(); return; }
       if (!live) { live = true; tell(sound ? 'unMute' : 'mute'); tell('play'); if (s === 'tiktok' && sound) { set('loading'); wait = setTimeout(refused, 2500); } else set('playing'); } else tell(state === 'playing' ? 'pause' : 'play'); },
     sound(v) { sound = v; if (box === V) V.muted = !v; else if (box && live) tell(v ? 'unMute' : 'mute'); onState({ state, el: cur, sound }); },
