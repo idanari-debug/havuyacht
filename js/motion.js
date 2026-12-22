@@ -5,7 +5,7 @@ export const EASE = { soft: 'cubic-bezier(.22,1,.36,1)', io: 'cubic-bezier(.65,0
 export const T = { tap: 120, small: 220, view: 320, sheet: 420 };
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let held = 0;
-export const moving = () => held > 0;   // בזמן תנועה לא מרנדרים מחדש, אחרת הרענון חותך אותה
+export const moving = () => held > 0, hold = n => { held += n; if (!held) document.dispatchEvent(new Event('still')); };   // בזמן תנועה לא מרנדרים מחדש, אחרת הרענון חותך אותה
 export async function play(el, frames, o = {}) {
   if (!el) return; held++;
   try { await el.animate(frames, { duration: calm() ? 1 : o.ms || T.small, easing: EASE[o.ease || 'soft'], fill: o.fill || 'none', delay: calm() ? 0 : o.delay || 0 }).finished; } catch (e) {} finally { held--; document.dispatchEvent(new Event('still')); }

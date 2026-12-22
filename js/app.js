@@ -11,6 +11,7 @@ import { thing, pict, IDEAS, ICONS } from './things.js';
 import * as music from './music.js';
 import { createPlayer, still, fit } from './player.js';
 import { logo } from './logo.js';
+import { intro } from './intro.js';
 import { resolve } from './resolve.js';
 import { figure } from './people.js';
 import { $, esc, icon, toast, sheet, closeSheet, sheetOpen, confirmSheet, saveFile, pickFile, ltr } from './ui.js';
@@ -187,6 +188,15 @@ function render(force) {
   if (gateSea) { gateSea.stop(); gateSea = null; } if (!main && $('#sea')) gateSea = sea($('#sea'), { hull: 0, at: clock });
   if (player) { player.destroy(); player = null; } if (main && tab === 'feed' && F.fv !== 'grid' && !touring) { player = createPlayer(v, { onState: ({ state, el }) => { root.querySelectorAll('.reels>li').forEach(li => { li.dataset.st = el && li.contains(el) ? state : ''; const b = li.querySelector('.vid'); if (!li.dataset.st) b.removeAttribute('data-big'); else if (/^(preview|playing|paused)$/.test(state)) b.setAttribute('data-big', ''); const h = li.querySelector('.tapme'); if (h && li.dataset.st) h.textContent = state === 'preview' ? 'נגיעה לקול' : state === 'busy' ? 'טיקטוק לא זמינה כרגע. נגיעה לניסיון נוסף' : state === 'tap' ? (el.dataset.src === 'instagram' ? 'נגיעה על הסרטון מפעילה אותו' : 'עוד נגיעה לקול') : ''; }); } }); player.sound(kv.get('loud') !== '0'); }
 }
+// נגיעה בתוך הנגן של אינסטגרם לא מגיעה אלינו, אבל המסגרת הופכת לאלמנט הפעיל. מאותו רגע הכיתוב יורד. ובכל מקרה הוא יורד לבד אחרי ארבע שניות
+let hinted = null, since = 0;
+setInterval(() => { if (!player || document.hidden) return; const c = player.current(), li = c && c.closest('li'); if (!li) { hinted = null; return; } if (li !== hinted) { hinted = li; since = Date.now(); li.classList.remove('got'); } if (li.dataset.st === 'tap' && ((document.activeElement && document.activeElement.tagName === 'IFRAME' && c.contains(document.activeElement)) || (c.dataset.src === 'instagram' && Date.now() - since > 4000))) li.classList.add('got'); }, 200);
+// בסוף סרטון עוברים לבא. הנגנים מנגנים בלולאה, ולכן הסוף הוא הרגע שבו הזמן חוזר להתחלה. אינסטגרם לא מוסרת זמן, ושם גוללים ביד
+let clip = null, was = 0, held0 = false; const onward = () => { const li = clip && clip.closest('li'), n = li && li.nextElementSibling, v = $('.view'); if (!n || held0 || typing() || sheetOpen() || !/^(playing|preview)$/.test(li.dataset.st)) return; v.scrollTo({ top: n.offsetTop, behavior: 'smooth' }); };
+const beat = (el, t, d) => { if (el !== clip) { clip = el; was = 0; } if (d > 1 && was > d * .6 && (t < was - d * .5)) onward(); was = t; };
+addEventListener('message', e => { const c = player && player.current(), f = c && c.querySelector('iframe'), m = e.data; if (!f || e.source !== f.contentWindow || !m || !m['x-tiktok-player']) return; if (m.type === 'onCurrentTime' && m.value) beat(c, +m.value.currentTime || 0, +m.value.duration || 0); else if (m.type === 'onStateChange' && m.value === 0) { clip = c; was = 0; onward(); } });
+root.addEventListener('timeupdate', e => { const c = player && player.current(); if (c && c.contains(e.target)) beat(c, e.target.currentTime, e.target.duration); }, true);
+for (const [n, v] of [['touchstart', true], ['touchend', false], ['touchcancel', false]]) root.addEventListener(n, () => { held0 = v; }, { passive: true });
 // תמונת שער שפג תוקפה נעלמת, והאיור שמתחתיה נשאר
 root.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.remove(); }, true);
 // הצעה אישית שהגיעה עכשיו: פס קצר מלמעלה, פעם אחת לכל הצעה. התראה כשהאפליקציה סגורה תגיע מהשרת
@@ -395,7 +405,7 @@ if (window.visualViewport) { const vv = visualViewport, fit = () => { document.d
 async function enter() {
   screen = 'main'; err = ''; await store.loadLocal(); await store.sync(); shown = ''; render(true);
   if (first || !L('me').some(x => x.by === me())) { first = false; look(() => { render(true); if (!kv.get('tour')) tour(); }); }
-  else { const seen = +kv.get('news') || 0, l = NEWS.filter(n => n.v > seen); if (l.length) { kv.set('news', NEWS[0].v); news(l); } }
+  else { await intro(root, hero, waters); const seen = +kv.get('news') || 0, l = NEWS.filter(n => n.v > seen); if (l.length) { kv.set('news', NEWS[0].v); news(l); } }
 }
 async function boot() {
   await connect(); const m = location.hash.match(/^#([mi])=(.+)$/); if (m) { history.replaceState(null, '', location.pathname + location.search); if (m[1] === 'i') invite = decodeURIComponent(m[2]); else if (api.acceptMove) { try { await api.acceptMove(m[2]); } catch (e) { err = 'הקישור לא תקף'; } } }
