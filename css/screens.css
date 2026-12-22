@@ -53,7 +53,7 @@ a.btn{color:inherit;text-decoration:none}.opt[aria-pressed=true]{outline:0}.opt[
 .side{position:absolute;left:10px;bottom:18px;z-index:2;display:grid;gap:8px;justify-items:center}.side .fb{width:54px;min-height:54px;border-radius:27px}.side .fb small{line-height:1.1}.side .rx{flex-direction:column;gap:8px}.side .rx button{width:54px;height:48px;border-radius:24px;background:#03181e8c;border-color:transparent;color:#fff;font-size:23px;padding:0;gap:2px}.side .rx b{font-size:13px}.side .rx [aria-pressed=true]{background:#FF6B4A;color:#fff;border-color:#fff}
 .info{position:absolute;right:16px;left:80px;bottom:14px;z-index:2;display:grid;gap:6px;pointer-events:none;text-shadow:0 1px 8px #000a}.info>button,.info>a{pointer-events:auto}.info .ln1{display:flex;gap:11px;align-items:center;text-align:start;width:fit-content;min-height:48px}.info .ln1 span{display:grid}.info .ln1 b{font-size:18px;font-weight:800;line-height:1.2}.info small{color:#fff;opacity:.85}.info .av{border:2px solid #fff}.info p{font-size:18px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}.info a{color:#fff;font-size:14px;text-decoration:underline;text-underline-offset:3px;min-height:36px;display:inline-flex;align-items:center;width:fit-content}.info .talk{border:0;background:#03181e8c;border-radius:23px;padding:0 9px 0 16px;color:#fff;min-height:46px}.info .talk .mut{color:#ffffffd0}.info .talk .av{border:0}.info .talk em{color:var(--sun)}
 .demo,.tapme{position:absolute;z-index:2;top:44%;left:50%;transform:translateX(-50%);border-radius:18px;background:#04232bd9;color:#fff;font-weight:700;font-size:14px;padding:8px 15px;pointer-events:none;width:max-content;max-width:78%;text-align:center}.tapme{animation:nudge 1.6s ease-in-out infinite alternate}@keyframes nudge{to{transform:translate(-50%,-7px)}}
-.fempty{height:100cqh;position:relative;display:grid;place-items:end center}.fempty p{position:relative;padding:20px 28px 60px;font-weight:700;font-size:18px;text-align:center;text-shadow:0 1px 10px #000}
+
 .tabs.dk{background:#03181E;border-color:#ffffff1f}.tabs.dk button{color:#A3C4CB}.tabs.dk [aria-current]{color:#fff}
 /* מסלול */
 .v-route{padding-bottom:0;background:#0E8CA8}.mapt{color:#fff;position:sticky;top:0;z-index:3}.v-route .fhead{background:linear-gradient(#0c7f9a,#0c7f9ae0 70%,#0c7f9a00);margin:calc(-1*(env(safe-area-inset-top) + 16px)) calc(-1*var(--pad)) 0;padding:calc(env(safe-area-inset-top) + 12px) 12px 18px}.v-route .fhead{top:calc(-1*(env(safe-area-inset-top) + 16px))}
@@ -74,7 +74,7 @@ a.btn{color:inherit;text-decoration:none}.opt[aria-pressed=true]{outline:0}.opt[
 .prog{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.prog i{display:block;height:100%;border-radius:5px;background:#2AA36B;transition:width .4s cubic-bezier(.22,1,.36,1)}
 .tick2{flex:none;width:66px;min-height:60px;display:grid;justify-items:center;align-content:center;gap:3px}.tick2 .ic{width:30px;height:30px;padding:5px;border-radius:50%;border:2px solid #8FA9B0;color:transparent;stroke-width:3}.tick2 small{font-size:12px;font-weight:700;color:var(--mut)}.tick2.on .ic{background:#2AA36B;border-color:#2AA36B;color:#fff}.it.done b{color:var(--mut)}.qty{font-size:26px;font-weight:800;flex:none;min-width:44px;text-align:center}
 .it.ofr{flex-wrap:wrap;padding-bottom:12px;background:#FFF6DC}[data-theme=night] .it.ofr{background:#3b3a24}.it.ofr .bodyb{flex:1 0 100%}.yn{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;padding:0 12px}.yn .btn{width:100%}
-.blank{display:grid;grid-template-columns:repeat(3,58px);justify-content:center;gap:14px 20px;padding:26px 0;text-align:center}.blank p{grid-column:1/-1;color:var(--mut);font-weight:600}
+
 .chead{display:flex;align-items:center;gap:8px}.chead>:first-child{flex:1;margin:0}.chead .ic{stroke-width:3.4}.card.shut .opt{pointer-events:none}.hint{color:var(--mut);font-size:15px}
 
 /* ---------- כרטיס פריט ---------- */
@@ -142,3 +142,10 @@ li.got .tapme{display:none!important}
 
 .found .tip{padding:8px 10px 2px;font-weight:800;color:inherit}.fd{border-radius:16px}.fd.on{background:#dff0f3;box-shadow:inset 0 0 0 2px #0a768a}.lp[aria-pressed=true] u svg{display:none}.lp[aria-pressed=true] u:after{content:"";width:10px;height:10px;border-radius:2px;background:#0a768a}
 .cnt2{font-style:normal;margin-inline-start:7px;background:#FFC54A;color:#3A2600;border-radius:99px;padding:1px 8px;font-size:14px}#pm .pc img.slv{width:46px;height:46px;border-radius:8px;flex:none;box-shadow:none}#pm h3{margin:20px 0 8px}#pm a{color:inherit;text-decoration:none}
+/* ---------- שפה אחת: מסך ריק, משקלים, רווחים ---------- */
+.blank{display:grid;gap:7px;justify-items:center;text-align:center;padding:56px 20px 40px}.blank b{font-size:20px;font-weight:700}.blank p{color:var(--mut);font-size:16px;line-height:1.5;max-width:270px;text-wrap:balance}
+.calm{color:var(--mut);font-size:16px;margin-top:4px}
+.v-feed:has(.fempty){background:radial-gradient(130% 62% at 78% -8%,#0f5c6b 0,#03181E00 72%),#03181E}.v-feed:has(.fempty) .ftop{background:none}.fempty{height:calc(100cqh - 112px);display:grid;align-content:center;justify-items:center;gap:6px}.fempty .blank{padding:0 24px 20px}.fempty .blank b{font-size:23px}.fempty .blank p{color:#B9D3D8;max-width:290px}.fempty .btn{min-width:200px}
+.prog{height:5px}.filt{padding:6px 18px;gap:7px}.filt button{border-width:1px;font-weight:600}.filt em{font-weight:400}.filt button{flex:0 1 auto;padding:0 13px}
+.tick .ic{width:28px;height:28px;border:2px solid #8FA9B0}.tick2 small{font-weight:600}
+.row{min-height:64px}.row b{font-size:17px;font-weight:700}.row small{font-size:14px}.card>small{line-height:1.45}.card>small+small{margin-top:-6px}
