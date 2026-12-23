@@ -150,7 +150,7 @@ li.got .tapme{display:none!important}
 #sp,#sp form{display:grid;gap:14px;justify-items:stretch}#sp p,#sp h3,#sp ul{margin:0}#sp .btn{text-align:center}#sp a.bodyb{color:inherit;text-decoration:none}#sp .err[hidden]{display:none}
 
 .intro .hero,.intro .hero canvas{background:none}.boot,.intro .view{background:linear-gradient(var(--b1,#5dced1),var(--b2,#28a9c1))}
-.intro .hero canvas{animation:seain .45s ease both}@keyframes seain{from{opacity:0}}
+.intro .hero canvas{animation:seain .5s ease both}@keyframes seain{from{opacity:0}}
 /* ---------- מוזיקה ---------- */
 @property --sp{syntax:'<number>';inherits:true;initial-value:0}
 .s-music .spin,.s-music .arm{transform-box:view-box}.s-music .spin{transform-origin:-8px 0;animation:rec 2.4s linear infinite paused}.s-music.on .spin{animation-play-state:running}@keyframes rec{to{transform:rotate(360deg)}}
@@ -175,3 +175,12 @@ li.got .tapme{display:none!important}
 .addq{display:flex;gap:8px;margin-top:8px}.addq .dt{flex:1;min-width:0;margin:0}.addq .btn{flex:none;min-height:50px}.qlist .ib{background:none;color:var(--mut)}.qlist[hidden]{display:none}
 .askby{display:flex;align-items:center;gap:12px}.askby p{margin:0;color:var(--mut);line-height:1.4}.ans dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px}.ans dt{color:var(--mut)}.ans dd{margin:0;font-weight:700;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.missl{display:flex;flex-wrap:wrap;gap:12px}.missl span{display:grid;justify-items:center;gap:3px;width:56px}.missl small{font-size:14px;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .soon{background:var(--bg);border:1px dashed var(--line);border-radius:14px;padding:10px 12px;font-size:15px;color:var(--mut)}.tb .btn{white-space:nowrap}
+
+/* ---------- מעבר בין מקומות ---------- */
+#root{position:relative;overflow:hidden}.leaving{position:absolute;inset:0 0 auto;z-index:0;pointer-events:none;flex:none;height:auto;background:var(--bg)}#root>.view:not(.leaving){position:relative;z-index:1}#root:has(.leaving)>.view:not(.leaving){background:none}#root>.view.v-feed:not(.leaving){background:#03181E}
+.tabs button{position:relative}.wv{position:absolute;left:50%;margin-left:-12px;bottom:-1px;width:24px;height:6px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+/* המסך שמתחת לחלון מתרחק מעט */
+#root{transition:transform .46s cubic-bezier(.22,1,.36,1),border-radius .46s;transform-origin:50% 0}.deep #root{transform:translateY(8px) scale(.955);border-radius:22px}.has-sheet body{background:#04222B}
+/* נגיעה: כל דבר לחיץ שוקע מעט ומיד */
+.btn,.it .bodyb,.tile,.quad button,.mecard,.row,.opt,.fgrid button{transition:transform .16s cubic-bezier(.22,1,.36,1)}.btn:active,.tile:active,.quad button:active,.mecard:active,.opt:active,.fgrid button:active{transform:scale(.965)}.row:active,.it .bodyb:active{transform:scale(.985)}
+@media (prefers-reduced-motion:reduce){#root{transition:none}.deep #root{transform:none}}

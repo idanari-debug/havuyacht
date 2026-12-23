@@ -1,14 +1,14 @@
 import gsap from '../lib/gsap.js';
 // שפת התנועה: ארבע עקומות עם שמות, ומשכי זמן קבועים. כל תנועה באפליקציה משתמשת רק בהן, ולכן הכל מרגיש כמו מוצר אחד.
 // לתנועת חתימה (מפה, טקס, אובייקט מרכזי) מפעילים את הסקיל "במאי התנועה". הקובץ הזה הוא רק הבסיס היומיומי.
-export const EASE = { soft: 'cubic-bezier(.22,1,.36,1)', io: 'cubic-bezier(.65,0,.1,1)', inn: 'cubic-bezier(.5,0,.85,.35)', spring: 'cubic-bezier(.3,1.35,.5,1)' };
+export const EASE = { soft: 'cubic-bezier(.22,1,.36,1)', io: 'cubic-bezier(.65,0,.1,1)', inn: 'cubic-bezier(.5,0,.85,.35)', glide: 'cubic-bezier(.5,.05,.12,1)', spring: 'cubic-bezier(.3,1.35,.5,1)' };
 export const T = { tap: 120, small: 220, view: 320, sheet: 420 };
 export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 let held = 0;
 export const moving = () => held > 0, hold = n => { held += n; if (!held) document.dispatchEvent(new Event('still')); };   // בזמן תנועה לא מרנדרים מחדש, אחרת הרענון חותך אותה
 export async function play(el, frames, o = {}) {
   if (!el) return; held++;
-  try { await el.animate(frames, { duration: calm() ? 1 : o.ms || T.small, easing: EASE[o.ease || 'soft'], fill: o.fill || 'none', delay: calm() ? 0 : o.delay || 0 }).finished; } catch (e) {} finally { held--; document.dispatchEvent(new Event('still')); }
+  try { const an = el.animate(frames, { duration: calm() ? 1 : o.ms || T.small, easing: EASE[o.ease || 'soft'], fill: o.fill || 'none', delay: calm() ? 0 : o.delay || 0 }); await Promise.race([an.finished, new Promise(r => setTimeout(r, (o.ms || T.small) + (o.delay || 0) + 400))]); } catch (e) {} finally { held--; document.dispatchEvent(new Event('still')); }
 }
 // שורות שזזות למקומן החדש אחרי שינוי סדר, הוספה או מחיקה
 export function flip(box, change) {
