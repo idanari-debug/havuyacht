@@ -36,9 +36,12 @@ export function lock() { key = null; S.docs.clear(); S.loaded = false; emit(); }
 export async function signOut() { await flush(); const left = (await db.allOut()).length; if (left) throw new Error('יש ' + left + ' שינויים שעוד לא עלו. כדאי להתחבר לרשת לפני היציאה'); lock(); await api.signOut(); await db.wipe(); }
 
 // הטלפון נותק: מה שירד מהשרת נמחק מהמכשיר, ומה שעוד לא עלה נשמר למי שיחזור לאותו חשבון
-export async function forget() { S.docs.clear(); await db.replaceDocs([]); }
+export async function forget() { S.docs.clear(); await db.replaceDocs([]); await db.kv.set('sess', null); }
+// עותק שני של החיבור, למקרה שהאחסון הראשי של הדפדפן נמחק
+export async function savedSession() { try { return await db.kv.get('sess') || null; } catch (e) { return null; } }
+const keepSession = async () => { if (api.session && api.session()) await db.kv.set('sess', api.session()); };
 // נכנס כאן אדם אחר: שינויים שמחכים שייכים לקודם, ואסור שיעלו בשם החדש
-export async function own(id) { const was = await db.kv.get('who'); if (was && was !== id) { await db.wipe(); S.docs.clear(); } if (was !== id) await db.kv.set('who', id); }
+export async function own(id) { const was = await db.kv.get('who'); if (was && was !== id) { await db.wipe(); S.docs.clear(); } if (was !== id) await db.kv.set('who', id); await keepSession(); try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {} }
 
 // ---------- סנכרון ----------
 const count = async () => { const o = await db.allOut(); S.pending = o.length; S.failed = o.filter(x => x.failed).length; };
@@ -59,6 +62,8 @@ async function run() {
     fresh.forEach(d => S.docs.set(d.id, d));
     for (const id of [...S.docs.keys()]) if (!seen.has(id) && !pend.has(id)) S.docs.delete(id);
     await db.replaceDocs(rows); S.lastSync = new Date();
+    // החשבון אוחד עם חשבון אחר: אותו אדם, מזהה אחר. מה שמחכה לעלות נשאר שלו
+    if (CONFIG.level === 'group' && CONFIG.mode === 'live') { if (await db.kv.get('who') !== api.userId()) await db.kv.set('who', api.userId()); await keepSession(); }
   } catch (e) { S.online = e.status === 401; if (e.status === 401) { S.needLogin = true; } else if (e.status) S.warning = e.message; }
 }
 const refused = e => e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status);

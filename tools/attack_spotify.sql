@@ -3,7 +3,7 @@ do $$
 declare t1 text; t2 text; t3 text; g uuid; bad text := ''; r jsonb; f text; c constant text := repeat('a', 32);
 begin
   insert into havuyacht.groups (code_hash) values (encode(sha256('SPOTCODE1234'), 'hex')) returning id into g; insert into havuyacht.groups (code_hash) values (encode(sha256('SPOTOTHER123'), 'hex'));
-  t1 := public.havuyacht_call('join', null, '{"code":"SPOTCODE1234","name":"א"}') ->> 'token'; t2 := public.havuyacht_call('join', null, '{"code":"SPOTCODE1234","name":"ב"}') ->> 'token'; t3 := public.havuyacht_call('join', null, '{"code":"SPOTOTHER123","name":"ג"}') ->> 'token';
+  t1 := public.havuyacht_call('join', null, '{"sure":true,"code":"SPOTCODE1234","name":"א"}') ->> 'token'; t2 := public.havuyacht_call('join', null, '{"sure":true,"code":"SPOTCODE1234","name":"ב"}') ->> 'token'; t3 := public.havuyacht_call('join', null, '{"sure":true,"code":"SPOTOTHER123","name":"ג"}') ->> 'token';
   foreach f in array array['anon', 'authenticated'] loop execute 'set local role ' || f;
     begin perform public.havuyacht_spotify('begin', '{}'); bad := bad || f || ' הפעיל את פונקציית השרת;'; exception when insufficient_privilege then null; end;
     begin execute 'select 1 from havuyacht.spotify'; bad := bad || f || ' קרא אסימונים;'; exception when insufficient_privilege then null; end; reset role; end loop;

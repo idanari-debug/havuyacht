@@ -5,16 +5,16 @@ declare r jsonb; t1 text; t2 text; t3 text; t4 text; bad text := ''; q text; i i
 begin
   insert into APP.groups (code_hash) values (encode(sha256('GOODCODE1234'), 'hex')), (encode(sha256('OTHERCODE123'), 'hex'));
   set local role anon;
-  t1 := public.APP_call('join', null, '{"code":"GOODCODE1234","name":"א"}') ->> 'token'; t2 := public.APP_call('join', null, '{"code":"GOODCODE1234","name":"ב"}') ->> 'token'; t3 := public.APP_call('join', null, '{"code":"OTHERCODE123","name":"ג"}') ->> 'token';
+  t1 := public.APP_call('join', null, '{"sure":true,"code":"GOODCODE1234","name":"א"}') ->> 'token'; t2 := public.APP_call('join', null, '{"sure":true,"code":"GOODCODE1234","name":"ב"}') ->> 'token'; t3 := public.APP_call('join', null, '{"sure":true,"code":"OTHERCODE123","name":"ג"}') ->> 'token';
   if t1 is null or t2 is null or t3 is null then bad := bad || ' הצטרפות נכשלה;'; end if;
   if public.APP_call('put', t1, put) ->> 'ok' is null then bad := bad || ' שמירה נכשלה;'; end if;
-  if public.APP_call('join', null, '{"code":"GOODCODE1234","name":"א"}') ->> 'error' is null then bad := bad || ' שם כפול;'; end if;
+  if public.APP_call('join', null, '{"sure":true,"code":"GOODCODE1234","name":"א"}') ->> 'error' is null then bad := bad || ' שם כפול;'; end if;
   if public.APP_call('put', t2, put) ->> 'error' is null then bad := bad || ' חבר דרס רשומה של אחר;'; end if;
   if public.APP_call('put', t3, put) ->> 'error' is null then bad := bad || ' זר דרס רשומה;'; end if;
   if jsonb_array_length(public.APP_call('list', t2) -> 'docs') <> 1 then bad := bad || ' חבר לא רואה;'; end if;
   if jsonb_array_length(public.APP_call('list', t3) -> 'docs') <> 0 then bad := bad || ' זר רואה;'; end if;
   -- א מבקש פרטים, ב ממלא: א ו־ב רואים, חבר שלישי לא
-  t4 := public.APP_call('join', null, '{"code":"GOODCODE1234","name":"ד"}') ->> 'token';
+  t4 := public.APP_call('join', null, '{"sure":true,"code":"GOODCODE1234","name":"ד"}') ->> 'token';
   perform public.APP_call('put', t1, '{"rows":[{"id":"22222222-0000-4000-8000-000000000002","body":{"type":"ask"}}]}'); perform public.APP_call('put', t2, '{"rows":[{"id":"22222222-0000-4000-8000-000000000003","body":{"type":"fill","of":"22222222-0000-4000-8000-000000000002","v":["סודי"]}}]}');
   if position('סודי' in public.APP_call('list', t1)::text) = 0 or position('סודי' in public.APP_call('list', t2)::text) = 0 then bad := bad || ' פרטים לא הגיעו למי שצריך;'; end if;
   if position('סודי' in public.APP_call('list', t4)::text) > 0 or position('סודי' in public.APP_call('list', t3)::text) > 0 then bad := bad || ' פרטים אישיים דלפו;'; end if;
@@ -22,6 +22,6 @@ begin
   if position('סודי' in public.APP_call('list', t4)::text) > 0 then bad := bad || ' בקשה מזויפת חשפה פרטים;'; end if;
   if (public.APP_call('list', 'x') ->> 'status') <> '401' or (public.APP_call('list', null) ->> 'status') <> '401' then bad := bad || ' בלי מפתח;'; end if;
   foreach q in array array['select 1 from APP.members', 'select 1 from APP.docs', 'delete from APP.docs'] loop begin execute q; bad := bad || ' גישה ישירה: ' || q; exception when insufficient_privilege then null; end; end loop;
-  for i in 1..31 loop r := public.APP_call('join', null, '{"code":"BAD","name":"ד"}'); end loop; if r ->> 'status' <> '429' then bad := bad || ' אין חסימת ניחושים;'; end if;
+  for i in 1..31 loop r := public.APP_call('join', null, '{"sure":true,"code":"BAD","name":"ד"}'); end loop; if r ->> 'status' <> '429' then bad := bad || ' אין חסימת ניחושים;'; end if;
   reset role; if bad <> '' then raise exception 'נכשל:%', bad; end if; raise notice 'כל התקיפות נחסמו';
 end $$;
