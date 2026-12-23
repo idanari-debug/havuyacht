@@ -20,6 +20,8 @@ update havuyacht.groups g set owner = (select m.id from havuyacht.members m wher
 alter table havuyacht.groups add column if not exists closed boolean not null default false;
 create table if not exists havuyacht.merges (id uuid primary key default gen_random_uuid(), grp uuid not null references havuyacht.groups on delete cascade, info jsonb not null, at timestamptz not null default now());
 -- התראות: הבחירות של כל אחד, והטלפונים שלו. השליחה עצמה ב־push.sql
+-- שמות קודמים: כדי שמי ששינה שם יזהה את עצמו כשהוא חוזר, גם אם הוא זוכר רק את השם הישן
+alter table havuyacht.members add column if not exists olds jsonb not null default '[]';
 alter table havuyacht.members add column if not exists notes jsonb not null default '{}';
 create table if not exists havuyacht.push_subs (endpoint text primary key, member uuid not null references havuyacht.members on delete cascade, p256dh text not null, auth text not null, at timestamptz not null default now());
 create index if not exists push_subs_member on havuyacht.push_subs (member);
@@ -52,9 +54,16 @@ declare c record; begin
   for c in select n.nspname s, t.relname t, a.attname a from pg_catalog.pg_constraint k join pg_catalog.pg_class t on t.oid = k.conrelid join pg_catalog.pg_namespace n on n.oid = t.relnamespace join pg_catalog.pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1] where k.contype = 'f' and k.confrelid = 'havuyacht.members'::pg_catalog.regclass and pg_catalog.array_length(k.conkey, 1) = 1 loop
     execute format('update %I.%I set %I = $2 where %I = $1', c.s, c.t, c.a, c.a) using f.id, o.id;
   end loop;
-  delete from havuyacht.members x where x.id = f.id;
+  delete from havuyacht.members x where x.id = f.id; update havuyacht.members x set olds = (x.olds - f.name) || to_jsonb(f.name) where x.id = o.id;
   if phone then update havuyacht.members x set token_hash = f.token_hash where x.id = o.id; end if;
 end $$;
+-- החלפת שם. רק התווית משתנה: המזהה, המפתח וכל הרישומים נשארים. מחזיר שגיאה, או ריק
+create or replace function havuyacht.rename(o havuyacht.members, n text) returns text language plpgsql set search_path = '' as $$ begin
+  if char_length(n) not between 1 and 20 or havuyacht.name_key(n) = '' then return 'השם צריך להיות באורך 1 עד 20 תווים'; end if;
+  if exists (select 1 from havuyacht.members x where x.grp = o.grp and x.id <> o.id and havuyacht.name_key(x.name) = havuyacht.name_key(n)) then return 'השם הזה כבר תפוס'; end if;
+  if n = o.name then return null; end if;
+  update havuyacht.members x set name = n, olds = (select coalesce(jsonb_agg(v order by i), '[]') from (select v, i from jsonb_array_elements_text((x.olds - n - x.name) || to_jsonb(x.name)) with ordinality q (v, i) order by i desc limit 5) z) where x.id = o.id; return null;
+exception when unique_violation then return 'השם הזה כבר תפוס'; end $$;
 -- עד שמריצים את push.sql אין התראות, והכל עובד כרגיל
 do $do$ begin
   if to_regprocedure('havuyacht.tell(uuid,text,text,text,text,uuid,text,boolean)') is null then create function havuyacht.tell(who uuid, k text, ti text, bo text, u text, d uuid, ty text, live boolean default true) returns void language sql as 'select'; end if;
@@ -84,7 +93,7 @@ begin
       insert into havuyacht.fails default values; delete from havuyacht.fails f where f.at < now() - interval '1 day';
       return jsonb_build_object('error', 'קוד ההזמנה לא נכון', 'status', 400);
     end if;
-    if a = 'who' then return jsonb_build_object('names', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) order by x.name), '[]') from havuyacht.members x where x.grp = g.id and x.left_at is null), 'owner', (select x.name from havuyacht.members x where x.id = g.owner)); end if;
+    if a = 'who' then return jsonb_build_object('names', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'old', x.olds) order by x.name), '[]') from havuyacht.members x where x.grp = g.id and x.left_at is null), 'owner', (select x.name from havuyacht.members x where x.id = g.owner)); end if;
     if a = 'back' then
       select * into m from havuyacht.members x where x.grp = g.id and x.left_at is null and x.id::text = b ->> 'id';
       if k is null then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
@@ -103,13 +112,13 @@ begin
       select * into m from havuyacht.members x where x.token_hash = kh; if m.id is not null and m.grp = g.id and m.left_at is null then return jsonb_build_object('id', m.id, 'token', k, 'name', m.name); end if;
     end if;
     nm := havuyacht.name_clean(b ->> 'name');
-    if char_length(nm) not between 1 and 20 then return jsonb_build_object('error', 'השם צריך להיות באורך 1 עד 20 תווים', 'status', 400); end if;
+    if char_length(nm) not between 1 and 20 or havuyacht.name_key(nm) = '' then return jsonb_build_object('error', 'השם צריך להיות באורך 1 עד 20 תווים', 'status', 400); end if;
     if (select count(*) from havuyacht.members x where x.grp = g.id and x.left_at is null) >= g.max_members then return jsonb_build_object('error', 'הקבוצה מלאה', 'status', 400); end if;
     select * into o from havuyacht.members x where x.grp = g.id and havuyacht.name_key(x.name) = havuyacht.name_key(nm);
     if o.id is not null then return jsonb_build_object('error', 'השם הזה כבר תפוס', 'status', 400, 'taken', case when o.left_at is null then o.id end, 'as', o.name); end if;
     -- שמירה מחשבון כפול: הרשמה סגורה, או שיש כבר חברים ועוד לא נאמר במפורש "אני לא אף אחד מהם"
     if g.closed then return jsonb_build_object('error', 'ההרשמה סגורה. מי שכבר נרשם חוזר לחשבון שלו', 'status', 403, 'closed', true); end if;
-    if b ->> 'sure' is distinct from 'true' and exists (select 1 from havuyacht.members x where x.grp = g.id and x.left_at is null) then return jsonb_build_object('error', 'קודם לבדוק אם כבר נרשמת', 'status', 409, 'names', (select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) order by x.name) from havuyacht.members x where x.grp = g.id and x.left_at is null)); end if;
+    if b ->> 'sure' is distinct from 'true' and exists (select 1 from havuyacht.members x where x.grp = g.id and x.left_at is null) then return jsonb_build_object('error', 'קודם לבדוק אם כבר נרשמת', 'status', 409, 'names', (select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'old', x.olds) order by x.name) from havuyacht.members x where x.grp = g.id and x.left_at is null)); end if;
     tok := coalesce(k, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''));
     begin insert into havuyacht.members (grp, name, token_hash) values (g.id, nm, encode(sha256(convert_to(tok, 'UTF8')), 'hex')) returning * into m;
     exception when unique_violation then return jsonb_build_object('error', 'השם הזה כבר תפוס', 'status', 400); end;
@@ -124,7 +133,7 @@ begin
   if a = 'me' then return jsonb_build_object('id', m.id, 'name', m.name, 'admin', g.owner = m.id); end if;
   if a = 'list' then
     return jsonb_build_object(
-      'members', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) || case when x.left_at is null then '{}' else jsonb_build_object('left', true, 'counted', x.counted) end order by x.created_at), '[]') from havuyacht.members x where x.grp = m.grp),
+      'members', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) || case when x.left_at is null then '{}' else jsonb_build_object('left', true, 'counted', x.counted) end || case when g.owner = m.id then jsonb_build_object('old', x.olds) else '{}' end order by x.created_at), '[]') from havuyacht.members x where x.grp = m.grp),
       'me', m.id, 'my', m.name, 'notes', m.notes, 'closed', g.closed, 'admin', g.owner = m.id,
       'backs', case when g.owner = m.id then (select coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'member', y.member, 'pin', y.pin, 'at', y.at) order by y.at), '[]') from havuyacht.backs y join havuyacht.members x on x.id = y.member where x.grp = m.grp and x.left_at is null and y.state = 'wait' and y.at > now() - interval '3 days') else '[]' end,
       'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'body', x.body || jsonb_build_object('by', x.member), 'updated_at', x.updated_at, 'deleted_at', x.deleted_at) order by x.id), '[]') from (select * from havuyacht.docs y where y.grp = m.grp
@@ -171,6 +180,13 @@ begin
     if b ->> 'k' is null or b ->> 'k' not in ('me', 'new', 'money', 'quiet') or jsonb_typeof(b -> 'on') is distinct from 'boolean' then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
     update havuyacht.members x set notes = x.notes || jsonb_build_object(b ->> 'k', b -> 'on') where x.id = m.id returning x.* into m; return jsonb_build_object('notes', m.notes);
   end if;
+  -- כל אחד משנה את השם של עצמו. המנהל מקבל הודעה, כדי שיידע מי זה
+  if a = 'myname' then
+    select * into o from havuyacht.members x where x.id = m.id for update; nm := havuyacht.name_clean(b ->> 'name'); tok := havuyacht.rename(o, nm);
+    if tok is not null then return jsonb_build_object('error', tok, 'status', 400); end if;
+    if nm <> o.name and g.owner <> m.id then perform havuyacht.tell(g.owner, 'must', 'שינוי שם: עכשיו ' || nm, 'קודם: ' || o.name || '. זה אותו חשבון', 'crew', null, 'name'); end if;
+    return jsonb_build_object('name', nm);
+  end if;
   -- ניהול החבורה: רק מי שמנהל, ורק בתוך הקבוצה שלו
   if a in ('rename', 'cut', 'leave', 'unleave', 'yes', 'no', 'close', 'merge') then
     if g.owner is distinct from m.id then return jsonb_build_object('error', 'רק מי שמנהל את החבורה יכול לשנות את זה', 'status', 403); end if;
@@ -191,10 +207,7 @@ begin
     select * into o from havuyacht.members x where x.id::text = b ->> 'id' and x.grp = m.grp for update;
     if o.id is null or (o.id = m.id and a <> 'rename') then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
     if a = 'rename' then
-      nm := havuyacht.name_clean(b ->> 'name');
-      if char_length(nm) not between 1 and 20 then return jsonb_build_object('error', 'השם צריך להיות באורך 1 עד 20 תווים', 'status', 400); end if;
-      if exists (select 1 from havuyacht.members x where x.grp = m.grp and x.id <> o.id and havuyacht.name_key(x.name) = havuyacht.name_key(nm)) then return jsonb_build_object('error', 'השם הזה כבר תפוס', 'status', 400); end if;
-      update havuyacht.members x set name = nm where x.id = o.id; return '{"ok": true}';
+      tok := havuyacht.rename(o, havuyacht.name_clean(b ->> 'name')); if tok is not null then return jsonb_build_object('error', tok, 'status', 400); end if; return '{"ok": true}';
     end if;
     if a = 'unleave' then
       if (select count(*) from havuyacht.members x where x.grp = g.id and x.left_at is null) >= g.max_members then return jsonb_build_object('error', 'הקבוצה מלאה', 'status', 400); end if;

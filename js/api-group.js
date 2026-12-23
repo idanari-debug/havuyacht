@@ -51,6 +51,8 @@ export const moveLink = () => location.origin + location.pathname + '?live' + mo
 export async function acceptMove(hash) { let id, tok; try { [id, tok] = JSON.parse(atob(hash)); } catch (e) { throw new ApiError(400, 'הקישור האישי לא תקף'); } const was = me, crew = members; me = { id, token: tok }; try { const j = await call('me'); keep({ id: j.id, token: tok, name: j.name }); setDoor(null); } catch (e) { keep(was); members = crew; throw e; } }
 export async function signOut() { keep(null); }
 // ---------- ניהול החבורה ----------
+// השם הוא תווית בלבד: המזהה והמפתח לא משתנים
+export async function rename(name) { const j = await call('myname', { name }); keep({ ...me, name: j.name }); members = members.map(m => m.id === me.id ? { ...m, name: j.name } : m); hold(MKEY, members); return j.name; }
 export const setNotes = n => { notes = n || {}; };
 export const manage = (a, b) => call(a, b);
 // מפתח חדש לעצמי. החדש נשמר לפני השליחה, ולכן ניתוק באמצע לא משאיר אותי בחוץ

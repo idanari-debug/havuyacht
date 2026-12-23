@@ -30,6 +30,7 @@ function seed(name) {
 const load = () => { members = read().members || []; }; load();
 export const hasSession = () => !!read().in; export const needsCode = () => false; export const userId = () => 'm0';
 export async function join(code, name) { await gate(); write(seed(name.trim() || 'עידן')); load(); }
+export async function rename(name) { await gate(); const n = name.trim(), s = read(); if (s.members.some(m => m.id !== 'm0' && m.name === n)) throw new ApiError(400, 'השם הזה כבר תפוס'); s.members = s.members.map(m => m.id === 'm0' ? { ...m, name: n } : m); write(s); load(); return n; }
 export function late() { const s = read(), n = s.members.length - 9; if (n >= LATE.length) return null; const m = { id: 'm' + s.members.length, name: LATE[n] }; s.members = [...s.members, m]; write(s); load(); return m; }
 export async function signOut() { write({}); load(); }
 export async function listDocs() { await gate(); load(); return Object.values(read().docs || {}); }

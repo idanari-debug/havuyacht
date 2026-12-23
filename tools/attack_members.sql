@@ -48,6 +48,18 @@ begin
   perform public.havuyacht_call('rotate', kA, jsonb_build_object('key', repeat('f', 64))); if public.havuyacht_call('me', kA) ->> 'status' is distinct from '401' or public.havuyacht_call('me', repeat('f', 64)) ->> 'admin' <> 'true' then bad := bad || ' החלפת מפתח;'; end if;
   begin perform 1 from havuyacht.backs; bad := bad || ' גישה ישירה לבקשות;'; exception when insufficient_privilege then null; end;
   if public.havuyacht_call('wait', null, '{}') ->> 'state' <> 'gone' then bad := bad || ' בלי מפתח;'; end if;
+  -- כל אחד משנה את השם של עצמו: אותו מזהה, אותו מפתח, אותם רישומים, והשם הקודם נשמר לזיהוי
+  declare kF text := repeat('f', 64); kQ text := repeat('7', 64); Q1 text; L jsonb; begin
+    Q1 := public.havuyacht_call('join', null, jsonb_build_object('code', 'GOODCODE1234', 'name', 'נועה', 'key', kQ, 'sure', true)) ->> 'id'; perform public.havuyacht_call('put', kQ, jsonb_build_object('rows', jsonb_build_array(jsonb_build_object('id', '55555555-0000-4000-8000-000000000001', 'body', jsonb_build_object('type', 'exp', 'cents', 500, 'payer', Q1, 'who', 'all')))));
+    foreach q in array array['', '   ', chr(8207), 'מנהל', ' מנ הל', repeat('א', 21), '...'] loop if public.havuyacht_call('myname', kQ, jsonb_build_object('name', q)) ->> 'error' is null then bad := bad || ' שם אסור התקבל: ' || q; end if; end loop;
+    if public.havuyacht_call('myname', kQ, '{"name":" נו  נה "}') ->> 'name' is distinct from 'נו נה' then bad := bad || ' שינוי שם עצמי;'; end if; perform public.havuyacht_call('myname', kQ, jsonb_build_object('name', 'נוני', 'id', A));
+    L := public.havuyacht_call('list', kQ); if L ->> 'me' is distinct from Q1 or L ->> 'my' <> 'נוני' or (select x -> 'body' ->> 'payer' from jsonb_array_elements(L -> 'docs') x where x ->> 'id' = '55555555-0000-4000-8000-000000000001') is distinct from Q1 then bad := bad || ' השם פגע בחשבון;'; end if;
+    if public.havuyacht_call('me', kF) ->> 'name' <> 'מנהל' then bad := bad || ' שינה שם של אחר;'; end if; if L::text like '%"old"%' then bad := bad || ' שמות קודמים גלויים לכולם;'; end if;
+    if not public.havuyacht_call('who', null, '{"code":"GOODCODE1234"}') -> 'names' @> jsonb_build_array(jsonb_build_object('id', Q1, 'name', 'נוני', 'old', jsonb_build_array('נועה', 'נו נה'))) then bad := bad || ' השם הקודם לא מופיע בחזרה;'; end if;
+    -- חזרה לחשבון אחרי שינוי שם
+    r := public.havuyacht_call('back', null, jsonb_build_object('code', 'GOODCODE1234', 'id', Q1, 'key', repeat('8', 64))); perform public.havuyacht_call('yes', kF, jsonb_build_object('id', (select x ->> 'id' from jsonb_array_elements(public.havuyacht_call('list', kF) -> 'backs') x where x ->> 'member' = Q1)));
+    if public.havuyacht_call('me', repeat('8', 64)) ->> 'id' is distinct from Q1 then bad := bad || ' אין חזרה אחרי שינוי שם;'; end if; perform public.havuyacht_call('leave', kF, jsonb_build_object('id', Q1)); if public.havuyacht_call('myname', repeat('8', 64), '{"name":"x"}') ->> 'status' is distinct from '401' then bad := bad || ' מי שעזב שינה שם;'; end if;
+  end;
   -- איחוד חשבונות כפולים: כסף, רשימות והצבעות. לדני (B) נפתח בטעות חשבון שני
   declare D text := public.havuyacht_call('join', null, jsonb_build_object('code', 'GOODCODE1234', 'name', 'דני הכפול', 'key', repeat('9', 64), 'sure', true)) ->> 'id'; kA2 text := repeat('f', 64); kD text := repeat('9', 64); L jsonb; e jsonb; begin
     perform public.havuyacht_call('yes', kA2, jsonb_build_object('id', public.havuyacht_call('list', kA2) -> 'backs' -> 0 ->> 'id'));   -- kX הוא עכשיו B
@@ -61,7 +73,7 @@ begin
     if public.havuyacht_call('merge', kA2, jsonb_build_object('id', A, 'to', B)) ->> 'error' is null or public.havuyacht_call('merge', kA2, jsonb_build_object('id', D, 'to', D)) ->> 'error' is null or public.havuyacht_call('merge', kA2, jsonb_build_object('id', D, 'to', C)) ->> 'error' is null then bad := bad || ' איחוד אסור התקבל;'; end if;
     if public.havuyacht_call('merge', kA2, jsonb_build_object('id', D, 'to', B)) ->> 'ok' is null then bad := bad || ' איחוד;'; end if;
     L := public.havuyacht_call('list', kD); if L ->> 'me' is distinct from B or public.havuyacht_call('me', kX) ->> 'status' is distinct from '401' then bad := bad || ' הטלפון של הכפול לא עבר לחשבון;'; end if;
-    if position(D in L::text) > 0 or jsonb_array_length(L -> 'members') <> 2 then bad := bad || ' נשאר זכר לכפול;'; end if;
+    if position(D in L::text) > 0 or (select count(*) from jsonb_array_elements(L -> 'members') x where x -> 'left' is null) <> 2 then bad := bad || ' נשאר זכר לכפול;'; end if;
     select x -> 'body' into e from jsonb_array_elements(L -> 'docs') x where x ->> 'id' = '33333333-0000-4000-8000-000000000004';
     if e -> 'raw' <> jsonb_build_object(A, 200, B, 700) or e -> 'ids' <> jsonb_build_array(A, B) or e ->> 'payer' <> B then bad := bad || ' סכומים אחרי איחוד;'; end if;
     perform public.havuyacht_call('put', kA2, jsonb_build_object('rows', jsonb_build_array(jsonb_build_object('id', '33333333-0000-4000-8000-000000000007', 'body', jsonb_build_object('type', 'exp', 'cents', 1, 'payer', D, 'who', 'all'))))); if position(D in (public.havuyacht_call('list', kA2) -> 'docs')::text) > 0 then bad := bad || ' טלפון ישן החזיר את הכפול;'; end if;

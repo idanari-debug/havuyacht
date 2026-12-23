@@ -39,6 +39,8 @@ export function dropped() { G.view = api.last() ? 'mine' : 'join'; G.err = ''; }
 
 const SH = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.500M8 7l4-3.700L16 7M8 10.500H5.500V20.500h13v-10H16"/></svg>', PL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 4.500h15v15h-15zM12 8.500v7M8.500 12h7"/></svg>', AP = '<img src="icons/icon-180.png" alt="">';
 const err = () => G.err ? `<p class="err" role="alert">${esc(G.err)}</p>` : '', b = (k, t, cls = '', v = '') => `<button type="button" class="btn ${cls}" data-a="gate" data-k="${k}|${esc(v)}" ${G.wait ? 'disabled' : ''}>${t}</button>`, quiet = (k, t) => `<button type="button" class="lnkb" data-a="gate" data-k="${k}|" ${G.wait ? 'disabled' : ''}>${t}</button>`;
+// מי ששינה שם יזהה את עצמו גם לפי השם הקודם
+const nameOf = x => esc(x.name) + (x.old && x.old.length ? `<small>קודם: ${esc(x.old.join(', '))}</small>` : '');
 const V = {
   symbol() {
     const n = api.hasSession() && api.myName();
@@ -52,9 +54,9 @@ const V = {
   // הטלפון הזה כבר היה מחובר למישהו. קודם מציעים לחזור אליו, ולא להירשם
   mine() { const l = api.last(); return ['חוזרים לסיפון', `<h2>החיבור של ${esc(l.name)} נותק</h2><p>החשבון וכל מה שנרשם בו שמורים. שולחים בקשה, ואחרי אישור ממשיכים מאותו מקום.</p>${api.door.code ? '' : `<label class="fld"><span>ההזמנה או הקוד</span><div class="pst3"><input name="code" dir="ltr" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(G.raw)}"><button type="button" class="btn sun" data-a="gate" data-k="paste|">הדבקה</button></div></label>`}${b('back', 'לחזור לחשבון שלי', 'pri', l.id + '|' + l.name)}${err()}${quiet('who', 'זה לא השם שלי')}`]; },
   // לפני כל חשבון חדש, גם אם השם שונה לגמרי
-  sure() { return ['רגע לפני שעולים', `<h2>השם שלך כבר כאן?</h2><p>אם נרשמת פעם, גם בשם קצת אחר, בוחרים אותו כאן. כך לא נוצר חשבון כפול בחלוקת הכסף.</p><div class="nms">${G.list.map(x => b('back', esc(x.name), '', x.id + '|' + x.name)).join('')}</div>${b('new', `לא, ${esc(G.name)} כאן בפעם הראשונה`, 'pri')}${err()}${quiet('join', 'חזרה')}`]; },
+  sure() { return ['רגע לפני שעולים', `<h2>השם שלך כבר כאן?</h2><p>אם נרשמת פעם, גם בשם קצת אחר, בוחרים אותו כאן. כך לא נוצר חשבון כפול בחלוקת הכסף.</p><div class="nms">${G.list.map(x => b('back', nameOf(x), '', x.id + '|' + x.name)).join('')}</div>${b('new', `לא, ${esc(G.name)} כאן בפעם הראשונה`, 'pri')}${err()}${quiet('join', 'חזרה')}`]; },
   taken() { return ['רגע, מי זה?', `<h2>${esc(G.taken.name)} כבר ברשימה</h2><p>אם נרשמת פעם, בספארי או בטלפון אחר, אפשר לחזור לאותו חשבון.</p>${b('back', 'זה החשבון שלי', 'pri', G.taken.id + '|' + G.taken.name)}${b('join', 'לבחור שם אחר')}${err()}`]; },
-  who() { return ['חוזרים לסיפון', `<h2>מה השם שלך כאן?</h2>${G.list && G.list.length ? `<div class="nms">${G.list.map(x => b('back', esc(x.name), '', x.id + '|' + x.name)).join('')}</div>` : '<p>עוד אין שמות ברשימה.</p>'}${err()}<p class="mut">יש קישור אישי שמור? הוא מכניס מיד, בלי אישור.</p>${b('paste', 'להדביק קישור אישי')}${quiet('join', 'חזרה')}`]; },
+  who() { return ['חוזרים לסיפון', `<h2>מה השם שלך כאן?</h2>${G.list && G.list.length ? `<div class="nms">${G.list.map(x => b('back', nameOf(x), '', x.id + '|' + x.name)).join('')}</div>` : '<p>עוד אין שמות ברשימה.</p>'}${err()}<p class="mut">יש קישור אישי שמור? הוא מכניס מיד, בלי אישור.</p>${b('paste', 'להדביק קישור אישי')}${quiet('join', 'חזרה')}`]; },
   wait() {
     const w = api.door.back, o = api.door.owner;
     return ['כמעט בפנים', `<h2>מחכים לאישור${o ? ' של ' + esc(o) : ''}</h2><p>זה המספר של ${esc(w.name)}:</p><b class="pnum">${ltr(w.pin)}</b><p class="mut">ברגע שמאשרים, האפליקציה נפתחת כאן לבד. אפשר לסגור ולחזור אחר כך.</p><a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(`${w.name} כאן, אני רוצה לחזור לאפליקציה של הטיול. המספר אצלי: ${w.pin}\nמאשרים בהגדרות, ניהול החבורה.`)}">לשלוח הודעה בוואטסאפ</a>${err()}${quiet('stop', 'ביטול')}`];
