@@ -1,5 +1,6 @@
 // רכיבי ממשק: הודעה, חלון תחתון, אישור, סידור בגרירה. כל טקסט שמגיע ממשתמש או מהשרת עובר esc.
 import { play, T } from './motion.js';
+import { S } from './sound.js';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // מספר, טווח או קוד בתוך עברית: שומר על הסדר שלו
@@ -20,12 +21,12 @@ export function sheet(html, bind, shut) {
   const h = $('#sheet'), was = sheetOpen(); if (!was) last = document.activeElement; onShut = shut || null;
   h.innerHTML = `<div class="scrim"></div><div class="panel" role="dialog" aria-modal="true" tabindex="-1"><div class="grab"></div>${html}</div>`;
   const p = $('.panel', h); $('.scrim', h).onclick = () => closeSheet(); document.documentElement.classList.add('has-sheet');
-  if (!was) { play($('.scrim', h), [{ opacity: 0 }, { opacity: 1 }], { ms: T.sheet }); play(p, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { ms: T.sheet }); }
+  if (!was) { S.sail(1, .6); document.documentElement.classList.add('deep'); play($('.scrim', h), [{ opacity: 0 }, { opacity: 1 }], { ms: T.sheet }); play(p, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { ms: T.sheet }); }
   p.focus({ preventScroll: true }); pull(p); bind && bind(p); return p;
 }
 export async function closeSheet() {
   const h = $('#sheet'), p = $('.panel', h); if (!p || p.dataset.out) return; p.dataset.out = 1; const f = onShut; onShut = null;
-  const from = p.style.transform || 'none';
+  const from = p.style.transform || 'none'; S.sail(0, .6); document.documentElement.classList.remove('deep');
   play($('.scrim', h), [{ opacity: 1 }, { opacity: 0 }], { fill: 'forwards' }); await play(p, [{ transform: from }, { transform: 'translateY(100%)' }], { ease: 'io', ms: 260, fill: 'forwards' });
   if (p.isConnected) { h.innerHTML = ''; document.documentElement.classList.remove('has-sheet'); last && last.isConnected && last.focus({ preventScroll: true }); }
   f && f(); document.dispatchEvent(new Event('still'));

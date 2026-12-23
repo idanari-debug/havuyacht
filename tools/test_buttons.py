@@ -12,7 +12,7 @@ body = r'''
         VIS="e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!='hidden'}"
         LIST="sc=>[...document.querySelectorAll(sc+' button,'+sc+' a,'+sc+' [data-a]:not(p)')].filter("+VIS+").map((e,i)=>(e.dataset.a||(e.dataset.p?'P:'+e.dataset.p:'')||e.id||e.className||e.tagName)+'|'+(e.getAttribute('aria-label')||e.innerText||'').trim().replace(/\\s+/g,' ').slice(0,40))"
         # תמונת מצב: מסך, חלון, מה מסומן, הודעה
-        SNAP="()=>JSON.stringify([document.querySelector('#root').innerHTML,(document.querySelector('.panel')||{}).innerHTML||'',document.querySelector('#toast').innerText,document.body.className,scrollY,[...document.querySelectorAll('input')].map(i=>i.value)])"
+        SNAP="()=>JSON.stringify([document.querySelector('#root').innerHTML,(document.querySelector('.panel')||{}).innerHTML||'',document.querySelector('#toast').innerText,document.body.className,scrollY,(document.activeElement||{}).name||'',[...document.querySelectorAll('input')].map(i=>i.value)])"
         SOON=('ייפתח','תיפתח','עוד סגור','בקרוב','אחרי שנוסיף','אחרי החיבור');dead=[];says_=set();done=set();count=0
         st=a.context.storage_state();raw=a.evaluate("JSON.stringify(localStorage)")
         a.add_init_script("window.__open=[];window.open=function(u){__open.push(u);return {closed:false,close(){},focus(){}}};document.addEventListener('click',e=>{const l=e.target.closest&&e.target.closest('a[href]');if(l&&!l.getAttribute('href').startsWith('#')){__open.push(l.href);e.preventDefault()}},true);const ck=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type=='file')__open.push('file');return ck.call(this)};navigator.share=d=>{__open.push('share');return Promise.resolve()}")
@@ -37,7 +37,9 @@ body = r'''
                 af=a.evaluate(SNAP);op=a.evaluate('__open.slice()');to=a.inner_text('#toast');says_.add(to) if to else None
                 if any(w in to for w in SOON) or (a.locator('.panel').count() and any(w in a.inner_text('.panel') for w in SOON)):dead.append(f'{name}: {x}: {to}')
                 sel=a.evaluate("([sc,i])=>{const e=[...document.querySelectorAll(sc+' button,'+sc+' a,'+sc+' [data-a]:not(p)')].filter("+VIS+")[i];return !!e&&(e.getAttribute('aria-pressed')=='true'||e.getAttribute('aria-current')!=null||e.disabled)}",[sc,i])
-                if b4==af and not op and not sel and len(er)==e0:dead.append(f'{name}: לא קרה כלום: {x}')
+                # שדה חובה ריק (האייפון מסביר לבד), מספר שכבר במינימום, והדבקה כשאין מה להדביק
+                fine=x in('BUTTON|פחות','btn sun|הדבקה') or a.locator('.panel form:invalid').count()
+                if b4==af and not fine and not op and not sel and len(er)==e0:dead.append(f'{name}: לא קרה כלום: {x}')
                 if len(er)>e0:dead.append(f'{name}: שגיאה אחרי {x}: {er[-1][:120]}')
                 if depth<1 and not hadpanel and a.locator('.panel').count():crawl(path+[(sc,i)],'.panel',depth+1,name+' / '+(x.split('|')[1] or x.split('|')[0]))
         nonlocal_count=[0]
