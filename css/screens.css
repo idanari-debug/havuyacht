@@ -175,3 +175,5 @@ li.got .tapme{display:none!important}
 .addq{display:flex;gap:8px;margin-top:8px}.addq .dt{flex:1;min-width:0;margin:0}.addq .btn{flex:none;min-height:50px}.qlist .ib{background:none;color:var(--mut)}.qlist[hidden]{display:none}
 .askby{display:flex;align-items:center;gap:12px}.askby p{margin:0;color:var(--mut);line-height:1.4}.ans dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px}.ans dt{color:var(--mut)}.ans dd{margin:0;font-weight:700;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}.missl{display:flex;flex-wrap:wrap;gap:12px}.missl span{display:grid;justify-items:center;gap:3px;width:56px}.missl small{font-size:14px;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .soon{background:var(--bg);border:1px dashed var(--line);border-radius:14px;padding:10px 12px;font-size:15px;color:var(--mut)}.tb .btn{white-space:nowrap}
+
+.quad button:only-child{min-height:64px;grid-auto-flow:column;gap:10px;justify-content:center}
