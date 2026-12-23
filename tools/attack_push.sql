@@ -1,6 +1,6 @@
 -- התראות: מי מקבל, מה, מתי, ומה חסום. רץ אחרי group.sql ו־push.sql
 do $$
-declare bad text := ''; g uuid; A text; B text; C text; kA text := repeat('a', 64); kB text := repeat('b', 64); kC text := repeat('c', 64); j jsonb; o text; cnt int; v text;
+declare bad text := ''; g uuid; A text; B text; C text; kA text := repeat('a1', 32); kB text := repeat('b1', 32); kC text := repeat('c1', 32); j jsonb; o text; cnt int; v text;
 begin
   insert into havuyacht.groups (code_hash) values (encode(sha256('PUSHCODE1234'), 'hex')) returning id into g;
   A := public.havuyacht_call('join', null, jsonb_build_object('code', 'PUSHCODE1234', 'name', 'מנהל', 'key', kA)) ->> 'id';
@@ -48,7 +48,7 @@ begin
   perform public.havuyacht_call('put', kC, jsonb_build_object('rows', jsonb_build_array(jsonb_build_object('id', '44444444-0000-4000-8000-000000000002', 'body', jsonb_build_object('type', 'exp', 'title', 'מונית', 'cents', 4000, 'cur', 'EUR', 'payer', A, 'who', 'some', 'ids', jsonb_build_array(C)))))); if (select count(*) from havuyacht.push_queue q where q.n > cnt and q.title = 'הוצאה עודכנה: מונית') <> 2 then bad := bad || ' עדכון הוצאה, גם למי שיצא ממנה;'; end if;
   perform public.havuyacht_call('put', kC, jsonb_build_object('rows', jsonb_build_array(jsonb_build_object('id', '44444444-0000-4000-8000-000000000002', 'deleted_at', now(), 'body', jsonb_build_object('type', 'exp', 'title', 'מונית', 'cents', 4000, 'cur', 'EUR', 'payer', A, 'who', 'some', 'ids', jsonb_build_array(C)))))); if (select count(*) from havuyacht.push_queue q where q.n > cnt and q.title = 'הוצאה נמחקה: מונית') <> 1 then bad := bad || ' מחיקת הוצאה;'; end if;
   -- שליחה: יותר משלוש מתאחדות, ודברים חדשים מחכים חצי שעה
-  j := public.havuyacht_push('take'); select count(*) into cnt from jsonb_array_elements(j) x where x -> 'subs' -> 0 ->> 'endpoint' = 'https://web.push.apple.com/bbbbb'; if cnt <> 1 then bad := bad || ' איחוד: ' || cnt; end if;
+  j := public.havuyacht_push('take'); select count(*) into cnt from jsonb_array_elements(j) x where x -> 'subs' -> 0 ->> 'endpoint' = 'https://web.push.apple.com/b1b1b'; if cnt <> 1 then bad := bad || ' איחוד: ' || cnt; end if;
   if j::text like '%שיר חדש%' or jsonb_array_length(public.havuyacht_push('take')) <> 0 then bad := bad || ' נשלח פעמיים או מוקדם;'; end if;
   if j::text like '%הוצאה חדשה: מונית%' then bad := bad || ' התראה על מה שנמחק;'; end if;
   perform public.havuyacht_push('done', jsonb_build_object('ns', (select jsonb_agg(y) from jsonb_array_elements(j) x, jsonb_array_elements(x -> 'ns') y)));
