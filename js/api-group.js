@@ -21,6 +21,8 @@ export const token = () => me && me.token;
 export let members = me ? load(MKEY, []) : [];
 // רק אצל מי שמנהל: הרשאת ניהול, ובקשות של חברים לחזור מטלפון אחר. השרת בודק שוב כל פעולה
 export let admin = false, backs = [], notes = {}, closed = false;
+// שער האירו האחרון מהשרת. נשמר גם במכשיר, כדי שהוצאה בלי קליטה תקבל שער עדכני
+const RKEY = CONFIG.id + '.rate'; export let rate = load(RKEY, null);
 async function call(a, b = {}) {
   const t = me ? me.token : null; let r, j = null;
   try { r = await fetch(`${CONFIG.url}/rest/v1/rpc/${CONFIG.table}_call`, { method: 'POST', headers: { apikey: CONFIG.key, 'Content-Type': 'application/json' }, body: JSON.stringify({ a, t, b }) }); }
@@ -60,6 +62,6 @@ export async function rotate() { const k = [...crypto.getRandomValues(new Uint8A
 // ---------- נתונים ----------
 export async function listDocs() {
   const out = [];
-  for (let off = 0; ; off += 1000) { const j = await call('list', { off }); members = j.members; notes = j.notes || {}; closed = !!j.closed; if (me && j.me && (j.me !== me.id || j.my !== me.name)) keep({ ...me, id: j.me, name: j.my }); admin = !!j.admin; backs = j.backs || []; hold(MKEY, members); out.push(...j.docs); if (j.docs.length < 1000) return out; }
+  for (let off = 0; ; off += 1000) { const j = await call('list', { off }); members = j.members; notes = j.notes || {}; closed = !!j.closed; if (j.rate) { rate = j.rate; hold(RKEY, rate); } if (me && j.me && (j.me !== me.id || j.my !== me.name)) keep({ ...me, id: j.me, name: j.my }); admin = !!j.admin; backs = j.backs || []; hold(MKEY, members); out.push(...j.docs); if (j.docs.length < 1000) return out; }
 }
 export async function upsertDocs(rows) { return call('put', { rows }); }

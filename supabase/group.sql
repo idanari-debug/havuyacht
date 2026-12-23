@@ -1,5 +1,5 @@
 -- אפליקציה לכמה אנשים: קוד הזמנה ושם, בלי מייל. סכמה סגורה, ופונקציה אחת שבודקת כל בקשה.
--- השרת שומר רק גיבוב של הקוד ושל המפתח האישי. הקוד עצמו לא נכתב כאן ולא במאגר.
+-- המפתחות האישיים נשמרים רק כגיבוב. קוד ההזמנה נוצר בשרת ונמסר רק למי שמנהל. הוא לא נכתב כאן ולא במאגר.
 create schema if not exists havuyacht;
 revoke all on schema havuyacht from public, anon, authenticated;
 create table if not exists havuyacht.groups (id uuid primary key default gen_random_uuid(), code_hash text not null unique, max_members int not null default 12, shared_edit boolean not null default false, created_at timestamptz not null default now());
@@ -17,6 +17,12 @@ create table if not exists havuyacht.backs (id uuid primary key default gen_rand
 create index if not exists backs_member on havuyacht.backs (member);
 update havuyacht.groups g set owner = (select m.id from havuyacht.members m where m.grp = g.id order by m.created_at limit 1) where g.owner is null;
 -- הרשמה סגורה: אין חשבונות חדשים, רק חזרה לקיימים. merges: צילום מלא של כל מה שהשתנה באיחוד חשבונות כפולים, כדי שאפשר יהיה לשחזר
+-- code: הקוד עצמו, כדי שמי שמנהל ישלח הזמנה מכל טלפון בלי להקליד כלום
+alter table havuyacht.groups add column if not exists code text;
+-- קישורים שהוחלפו. לא פותחים הרשמה ולא מראים שמות, רק מאפשרים למי שכבר היה חבר לבקש לחזור
+alter table havuyacht.groups add column if not exists codes_old text[] not null default '{}';
+-- שער האירו: שקלים כפול עשרת אלפים, לפי היום שבו פורסם
+create table if not exists havuyacht.rates (day date primary key, v int not null check (v between 20000 and 70000), at timestamptz not null default now());
 alter table havuyacht.groups add column if not exists closed boolean not null default false;
 create table if not exists havuyacht.merges (id uuid primary key default gen_random_uuid(), grp uuid not null references havuyacht.groups on delete cascade, info jsonb not null, at timestamptz not null default now());
 -- התראות: הבחירות של כל אחד, והטלפונים שלו. השליחה עצמה ב־push.sql
@@ -25,7 +31,7 @@ alter table havuyacht.members add column if not exists olds jsonb not null defau
 alter table havuyacht.members add column if not exists notes jsonb not null default '{}';
 create table if not exists havuyacht.push_subs (endpoint text primary key, member uuid not null references havuyacht.members on delete cascade, p256dh text not null, auth text not null, at timestamptz not null default now());
 create index if not exists push_subs_member on havuyacht.push_subs (member);
-do $$ declare t text; begin foreach t in array array['groups','members','docs','history','fails','backs','merges','push_subs'] loop execute format('alter table havuyacht.%I enable row level security', t); end loop; end $$;
+do $$ declare t text; begin foreach t in array array['groups','members','docs','history','fails','backs','merges','push_subs','rates'] loop execute format('alter table havuyacht.%I enable row level security', t); end loop; end $$;
 
 -- שם נקי: בלי תווים בלתי נראים ורווחים כפולים. name_key: להשוואה בלבד, בלי ניקוד, רווחים, גרשיים ואותיות גדולות
 create or replace function havuyacht.name_clean(n text) returns text language sql immutable set search_path = '' as $$ select btrim(regexp_replace(regexp_replace(coalesce(n, ''), '[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]', '', 'g'), '\s+', ' ', 'g')) $$;
@@ -88,7 +94,7 @@ begin
     -- עד 30 ניסיונות שגויים בשעה לכל האפליקציה. עם קוד של 12 תווים אין דרך מעשית לנחש
     select count(*) into n from havuyacht.fails f where f.at > now() - interval '1 hour';
     if n >= 30 then return jsonb_build_object('error', 'יותר מדי ניסיונות. כדאי לחכות שעה', 'status', 429); end if;
-    select * into g from havuyacht.groups x where x.code_hash = encode(sha256(convert_to(coalesce(b ->> 'code', ''), 'UTF8')), 'hex') for update;
+    select * into g from havuyacht.groups x where x.code_hash = encode(sha256(convert_to(coalesce(b ->> 'code', ''), 'UTF8')), 'hex') or a = 'back' and encode(sha256(convert_to(coalesce(b ->> 'code', ''), 'UTF8')), 'hex') = any (x.codes_old) for update;
     if g.id is null then
       insert into havuyacht.fails default values; delete from havuyacht.fails f where f.at < now() - interval '1 day';
       return jsonb_build_object('error', 'קוד ההזמנה לא נכון', 'status', 400);
@@ -134,7 +140,7 @@ begin
   if a = 'list' then
     return jsonb_build_object(
       'members', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) || case when x.left_at is null then '{}' else jsonb_build_object('left', true, 'counted', x.counted) end || case when g.owner = m.id then jsonb_build_object('old', x.olds) else '{}' end order by x.created_at), '[]') from havuyacht.members x where x.grp = m.grp),
-      'me', m.id, 'my', m.name, 'notes', m.notes, 'closed', g.closed, 'admin', g.owner = m.id,
+      'me', m.id, 'my', m.name, 'notes', m.notes, 'closed', g.closed, 'rate', (select jsonb_build_object('v', x.v, 'day', x.day) from havuyacht.rates x order by x.day desc limit 1), 'admin', g.owner = m.id,
       'backs', case when g.owner = m.id then (select coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'member', y.member, 'pin', y.pin, 'at', y.at) order by y.at), '[]') from havuyacht.backs y join havuyacht.members x on x.id = y.member where x.grp = m.grp and x.left_at is null and y.state = 'wait' and y.at > now() - interval '3 days') else '[]' end,
       'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'body', x.body || jsonb_build_object('by', x.member), 'updated_at', x.updated_at, 'deleted_at', x.deleted_at) order by x.id), '[]') from (select * from havuyacht.docs y where y.grp = m.grp
         -- פרטים אישיים (fill) יוצאים מהשרת רק אל מי שמילא ואל מי שביקש
@@ -188,8 +194,15 @@ begin
     return jsonb_build_object('name', nm);
   end if;
   -- ניהול החבורה: רק מי שמנהל, ורק בתוך הקבוצה שלו
-  if a in ('rename', 'cut', 'leave', 'unleave', 'yes', 'no', 'close', 'merge') then
+  if a in ('rename', 'cut', 'leave', 'unleave', 'yes', 'no', 'close', 'merge', 'invite') then
     if g.owner is distinct from m.id then return jsonb_build_object('error', 'רק מי שמנהל את החבורה יכול לשנות את זה', 'status', 403); end if;
+    if a = 'invite' then
+      -- בפעם הראשונה, או כשמבקשים להחליף, נוצר קוד חדש והקודם מפסיק לעבוד. מי שכבר נרשם לא מושפע
+      if g.code is null or b ->> 'new' = 'true' then
+        select string_agg(substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', get_byte(q.x, i) % 31 + 1, 1), '') into tok from (select sha256(convert_to(gen_random_uuid()::text || gen_random_uuid()::text, 'UTF8')) x) q, generate_series(0, 11) i;
+        update havuyacht.groups x set code = tok, codes_old = x.codes_old || x.code_hash, code_hash = encode(sha256(convert_to(tok, 'UTF8')), 'hex') where x.id = g.id returning x.* into g;
+      end if; return jsonb_build_object('code', g.code);
+    end if;
     if a = 'close' then update havuyacht.groups x set closed = coalesce((b ->> 'on')::boolean, false) where x.id = g.id; return '{"ok": true}'; end if;
     if a = 'merge' then
       select * into o from havuyacht.members x where x.id::text = b ->> 'to' and x.grp = m.grp and x.left_at is null for update;
@@ -207,7 +220,8 @@ begin
     select * into o from havuyacht.members x where x.id::text = b ->> 'id' and x.grp = m.grp for update;
     if o.id is null or (o.id = m.id and a <> 'rename') then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
     if a = 'rename' then
-      tok := havuyacht.rename(o, havuyacht.name_clean(b ->> 'name')); if tok is not null then return jsonb_build_object('error', tok, 'status', 400); end if; return '{"ok": true}';
+      tok := havuyacht.rename(o, havuyacht.name_clean(b ->> 'name')); if tok is not null then return jsonb_build_object('error', tok, 'status', 400); end if;
+      if o.id <> m.id and o.name <> havuyacht.name_clean(b ->> 'name') then perform havuyacht.tell(o.id, 'me', 'השם שלך עודכן: ' || havuyacht.name_clean(b ->> 'name'), 'אפשר לשנות אותו בלחיצה על הדמות שלך', 'home', null, 'name'); end if; return '{"ok": true}';
     end if;
     if a = 'unleave' then
       if (select count(*) from havuyacht.members x where x.grp = g.id and x.left_at is null) >= g.max_members then return jsonb_build_object('error', 'הקבוצה מלאה', 'status', 400); end if;

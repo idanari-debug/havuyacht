@@ -93,7 +93,7 @@ export async function act(k) {
     const code = api.door.code || (q('code') && read(G.raw).code); if (!code) { G.err = 'קודם מדביקים את ההזמנה'; return G.draw(); }
     return run(async () => { const j = await api.names(code); api.setDoor({ code, owner: j.owner }); G.list = j.names; G.view = 'who'; });
   }
-  if (a === 'back') return run(async () => { if (!api.door.code) { const c = q('code') && read(G.raw).code; if (!c) throw new Error('קודם מדביקים את ההזמנה'); api.setDoor({ code: c }); } if (!api.door.owner) api.setDoor({ owner: (await api.names(api.door.code)).owner }); await api.askBack(api.door.code, id, name); });
+  if (a === 'back') return run(async () => { if (!api.door.code) { const c = q('code') && read(G.raw).code; if (!c) throw new Error('קודם מדביקים את ההזמנה'); api.setDoor({ code: c }); } if (!api.door.owner) try { api.setDoor({ owner: (await api.names(api.door.code)).owner }); } catch (e) { if (!e.status) throw e; } await api.askBack(api.door.code, id, name); });
 }
 // כל עוד מחכים לאישור שואלים את השרת, רק כשהמסך פתוח
 let asking = false;

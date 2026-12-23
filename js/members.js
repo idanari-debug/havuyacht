@@ -3,9 +3,10 @@ import { api } from './api.js';
 import * as M from './model.js';
 import * as store from './store.js';
 import { CONFIG } from './config.js';
-import { inviteLink, read } from './gate.js';
+import { inviteLink } from './gate.js';
 import { $, esc, ltr, toast, sheet, closeSheet, confirmSheet } from './ui.js';
-const KEY = CONFIG.id + '.invite', saved = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+// הקוד מגיע מהשרת, רק למי שמנהל. אין מה להקליד ואין מה לזכור
+const link = async renew => (await api.manage('invite', { new: !!renew })).code;
 export const inviteText = c => `עולים לסיפון! האפליקציה של הטיול ליוון מוכנה: כסף, ציוד, שירים וסרטונים במקום אחד.\n\n${inviteLink(c)}\n\n1. פותחים את הקישור בספארי\n2. לוחצים על שיתוף, ואז על הוספה למסך הבית\n3. פותחים מהסמל החדש וכותבים שם\n\nהאפליקציה ביקשה הזמנה? מעתיקים את כל ההודעה הזאת ומדביקים שם.`;
 let X = null; export const setup = x => { X = x; };
 const go = async (a, b, ok) => { try { await api.manage(a, b); await store.sync(); toast(ok); X.render(true); return true; } catch (e) { toast(e.message); return false; } };
@@ -23,9 +24,10 @@ export function view() {
 function effect(id) { const b = X.book(), n = M.ledger(b.e, b.p, b.m.map(m => m.id === id ? { ...m, out: true } : m))[id] || 0; return [b.net[id] || 0, n]; }
 const bal = n => n > 0 ? `מגיע ${X.money(n)}` : n < 0 ? `נשאר להעביר ${X.money(-n)}` : 'מאוזן';
 // הודעה למי שננעל בחוץ. הבקשה עצמה מגיעה לכאן לאישור
-function help(name) {
-  const c = saved(), t = `${name}, ככה חוזרים לאפליקציה של הטיול:\n\n1. פותחים את הסמל. אין סמל? פותחים את הקישור בספארי ומוסיפים שוב\n2. לוחצים "כבר נרשמתי פעם" ובוחרים ${name}\n3. מופיע מספר בן 4 ספרות. שולחים לי אותו, ואני מאשר\n${c ? '\n' + inviteLink(c) : ''}`.replace('ואני מאשר', 'והאישור אצלי');
-  sheet(`<h2>לעזור ל${esc(name)} לחזור</h2><p class="mut">שולחים את ההודעה. כשהבקשה תגיע, היא תופיע כאן ובמסך הבית עם מספר. מאשרים, והטלפון נפתח על אותו חשבון, עם כל מה שנרשם.</p>${c ? '' : '<p class="hint">כדי שגם הקישור ייכנס להודעה, פותחים פעם אחת "להזמין לחבורה" ומזינים את הקוד.</p>'}<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">לשלוח בוואטסאפ</a><button class="btn" data-x>סגירה</button>`, y => { y.onclick = e => { if (e.target.closest('[data-x]')) closeSheet(); }; });
+async function help(name) {
+  let c = ''; try { c = await link(); } catch (e) { return toast(e.message); }
+  const t = `${name}, ככה חוזרים לאפליקציה של הטיול:\n\n1. פותחים את הסמל. אין סמל? פותחים את הקישור בספארי ומוסיפים שוב\n2. לוחצים "כבר נרשמתי פעם" ובוחרים ${name}\n3. מופיע מספר בן 4 ספרות. שולחים לי אותו, ואני מאשר\n\n${inviteLink(c)}`.replace('ואני מאשר', 'והאישור אצלי');
+  sheet(`<h2>לעזור ל${esc(name)} לחזור</h2><p class="mut">שולחים את ההודעה. כשהבקשה תגיע, היא תופיע כאן ובמסך הבית עם מספר. מאשרים, והטלפון נפתח על אותו חשבון, עם כל מה שנרשם.</p><a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}">לשלוח בוואטסאפ</a><button class="btn" data-x>סגירה</button>`, y => { y.onclick = e => { if (e.target.closest('[data-x]')) closeSheet(); }; });
 }
 export const acts = {
   crewYes: k => go('yes', { id: k }, 'אושר. הטלפון הקודם נותק'), crewNo: k => go('no', { id: k }, 'הבקשה נדחתה'),
@@ -39,12 +41,13 @@ export const acts = {
       if (await confirmSheet(`לאחד את ${p.name} לתוך ${t.name}?`, `יישאר רק ${t.name}. ${own ? 'הטלפון הזה נשאר מחובר.' : `הטלפון שמחובר עכשיו בשם ${p.name} ימשיך בשם ${t.name}, וטלפון קודם של ${t.name} יתנתק.`} ביטול האיחוד אפשרי רק מתוך השרת.`, 'לאחד')) go('merge', { id: k, to: t.id }, 'החשבונות אוחדו');
     }; });
   },
-  crewInvite() {
-    const c = saved(); sheet(`<h2>הזמנה לחבורה</h2><form data-inv><label class="fld"><span>קוד ההזמנה</span><input name="c" required dir="ltr" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(c)}"></label><p class="hint">הקוד נשמר רק בטלפון הזה. ההודעה כוללת את הקישור ואת הוראות ההתקנה.</p><p class="err" hidden></p><button class="btn pri">לשלוח בוואטסאפ</button><button type="button" class="btn" data-cp>להעתיק את ההודעה</button></form>`, p => {
-      const f = $('form', p), take = async () => { const v = read(f.c.value).code, e = $('.err', p); e.hidden = true; if (v) { try { await api.names(v); try { localStorage.setItem(KEY, v); } catch (x) {} return v; } catch (x) { e.textContent = x.message; } } else e.textContent = 'הקוד הוא 12 אותיות ומספרים'; e.hidden = false; return null; };
-      f.onsubmit = async e => { e.preventDefault(); const v = await take(); if (!v) return; const u = 'https://wa.me/?text=' + encodeURIComponent(inviteText(v)); const l = document.createElement('a'); Object.assign(l, { href: u, target: '_blank', rel: 'noopener' }); l.click(); };
-      $('[data-cp]', p).onclick = async () => { const v = await take(); if (!v) return; try { await navigator.clipboard.writeText(inviteText(v)); toast('ההזמנה הועתקה'); } catch (x) { toast('ההעתקה לא הצליחה. אפשר ללחוץ שוב'); } };
-    });
+  async crewInvite() {
+    let c; try { c = await link(); } catch (e) { return toast(e.message); }
+    sheet(`<h2>להזמין לחבורה</h2><p class="mut">הודעה אחת לכולם, עם הקישור ועם הוראות ההתקנה. אפשר לשלוח לקבוצה בוואטסאפ.</p><div class="note" dir="auto" style="white-space:pre-line;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text">${esc(inviteText(c))}</div><a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(inviteText(c))}">לשלוח בוואטסאפ</a><button class="btn" data-cp>להעתיק את ההודעה</button><button class="btn" data-new>להחליף את הקישור</button><p class="hint">מחליפים רק אם הקישור הגיע למי שלא צריך. מי שכבר נרשם לא מושפע.</p>`, p => { p.onclick = async e => {
+      if (e.target.closest('[data-cp]')) { try { await navigator.clipboard.writeText(inviteText(c)); toast('ההזמנה הועתקה'); } catch (x) { toast('ההעתקה לא הצליחה. אפשר ללחוץ שוב'); } return; }
+      if (!e.target.closest('[data-new]')) return; await closeSheet(); if (!await confirmSheet('להחליף את קישור ההזמנה?', 'הקישור הקודם יפסיק לעבוד, וצריך לשלוח את החדש למי שעוד לא נרשם. מי שכבר בפנים לא מושפע.', 'להחליף')) return;
+      try { await link(true); toast('יש קישור חדש'); acts.crewInvite(); } catch (x) { toast(x.message); }
+    }; });
   },
   crewOne(k) {
     const p = X.people().find(x => x.id === k), own = k === X.me(), n = esc(p.name);
