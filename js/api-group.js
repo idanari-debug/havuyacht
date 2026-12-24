@@ -42,7 +42,7 @@ async function call(a, b = {}) {
 // ---------- כניסה ----------
 // המפתח האישי נוצר כאן ונשמר לפני השליחה. אם הקליטה נפלה באמצע, ניסיון נוסף מזהה שכבר נרשמנו
 const key = () => { if (!door.key) setDoor({ key: [...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join('') }); return door.key; };
-export async function join(code, name, sure = false) { const n = name.trim(), j = await call('join', { code: code.trim().toUpperCase(), name: n, key: key(), sure }); setDoor({ code: code.trim().toUpperCase() }); keep({ id: j.id, token: j.token, name: j.name || n }); setDoor(null); }
+export async function join(code, name) { const n = name.trim(), j = await call('join', { code: code.trim().toUpperCase(), name: n, key: key(), sure: true }); setDoor({ code: code.trim().toUpperCase() }); keep({ id: j.id, token: j.token, name: j.name || n }); setDoor(null); }
 // מי שכבר נרשם: בוחרים את השם, ומחכים לאישור. הטלפון הקודם מתנתק ברגע שמאשרים
 export const names = code => call('who', { code });
 export async function askBack(code, id, name) { const j = await call('back', { code, id, key: key() }); setDoor({ back: { id, name, pin: j.pin } }); }

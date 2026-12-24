@@ -9,7 +9,7 @@ def sql(q,**v):
     r=subprocess.run([B+'/psql','-h',D,'-p',P,'-U','postgres','-qtA','-v','ON_ERROR_STOP=1']+[x for k,w in v.items() for x in('-v',f'{k}={w}')],input=q,capture_output=True,text=True)
     if r.returncode:raise Exception(r.stderr)
     return r.stdout.strip()
-su(f"{B}/initdb -D {D}/db -U postgres -A trust && {B}/pg_ctl -D {D}/db -o '-p {P} -k {D}' -l {D}/log -w start");bad=[];n=[0];seen=set();H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};lose=set()
+su(f"{B}/initdb -D {D}/db -U postgres -A trust && {B}/pg_ctl -D {D}/db -o '-p {P} -k {D}' -l {D}/log -w start");bad=[];n=[0];H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};lose=set()
 def ok(x,m):
     print('✓' if x else '✗',m)
     if not x:bad.append(m)
@@ -36,9 +36,6 @@ try:
         def tap(g,t):g.get_by_role('button',name=t).first.click();g.wait_for_timeout(900)
         def reg(g,name):
             g.fill('[name=name]',name);g.click('.gcard .btn.pri');g.wait_for_timeout(1300)
-            if v(g)=='sure':
-                if 'sure' not in seen:seen.add('sure');s(g,'sure')
-                tap(g,'בפעם הראשונה');g.wait_for_timeout(700)
         def board(g):
             g.click('#sv');g.wait_for_timeout(1800)
             if g.get_by_text('דילוג').count():g.get_by_text('דילוג').click();g.wait_for_timeout(500)
@@ -53,7 +50,7 @@ try:
         z=phone(L,False,UA.replace(' Safari/604.1',''));ok('פותחים בספארי' in z.inner_text('.gcard'),'דפדפן פנימי: מפנה לספארי');s(z,'inside')
         # הסמל נשמר בלי ההזמנה
         d=phone(u+'?live');d.evaluate("t=>navigator.clipboard.writeText(t)",f'עולים לסיפון!\n\n{L}\n\n1. פותחים');s(d,'nocode');tap(d,'הדבקה');ok('ההזמנה התקבלה' in d.inner_text('.gcard'),'הדבקת כל ההודעה מוואטסאפ מזוהה')
-        d.fill('[name=name]','עי דן');d.click('.gcard .btn.pri');d.wait_for_timeout(1000);ok(v(d)=='taken' and members()==1,'שם כמעט זהה נתפס, ולא נפתח חשבון');tap(d,'לבחור שם אחר');d.fill('[name=name]','דני');d.click('.gcard .btn.pri');d.wait_for_timeout(1000);ok(v(d)=='sure' and members()==1,'לפני חשבון חדש: השם שלך כבר כאן?');lose.add('join');tap(d,'בפעם הראשונה');s(d,'sure');ok('אין חיבור' in d.inner_text('.gcard'),'הקליטה נפלה בזמן ההרשמה');s(d,'offline');d.reload();d.wait_for_timeout(900);reg(d,'דני');ok(d.locator('#sv').count()==1 and members()==2,'ניסיון נוסף: אותו חשבון, בלי "שם תפוס"');board(d)
+        d.fill('[name=name]','עי דן');d.click('.gcard .btn.pri');d.wait_for_timeout(1000);ok(v(d)=='taken' and members()==1,'שם כמעט זהה נתפס, ולא נפתח חשבון');tap(d,'לבחור שם אחר');lose.add('join');d.fill('[name=name]','דני');d.click('.gcard .btn.pri');d.wait_for_timeout(1000);ok('אין חיבור' in d.inner_text('.gcard'),'הקליטה נפלה בזמן ההרשמה');s(d,'offline');d.reload();d.wait_for_timeout(900);reg(d,'דני');ok('כבר כאן' not in d.inner_text('body') and d.locator('#sv').count()==1 and members()==2,'ניסיון נוסף: אותו חשבון, בלי "שם תפוס"');board(d)
         # נרשם בספארי ואז התקין
         ok(w.get_by_text('להמשיך בדפדפן').count()==0,'בספארי אי אפשר להירשם, רק להתקין');w1=phone(L);reg(w1,'נועה');board(w1);st=w1.evaluate('JSON.stringify(localStorage)');w2=phone(L,False);w2.evaluate('t=>{const o=JSON.parse(t);for(const k in o)localStorage.setItem(k,o[k])}',st);w2.goto(u+'?live');w2.wait_for_timeout(1200);ok(v(w2)=='symbol' and '#m=' in w2.url,'מי שרשום בספארי מקבל מעבר לסמל');s(w2,'move')
         i2=phone(w2.url);i2.wait_for_timeout(2500);ok(v(i2)=='home' and members()==3 and '#m' not in i2.url,'הסמל נפתח מחובר לאותו חשבון');s(i2,'moved')
@@ -92,7 +89,7 @@ try:
         # שינוי שם עצמי
         did="JSON.parse(localStorage.getItem('havuyacht-live.member')).id";i0=dp.evaluate(did);dp.click('.tabs [data-k=home]');dp.click('#gear');dp.wait_for_timeout(500);dp.click('.mecard');dp.wait_for_timeout(700);s(dp,'myname');box="(()=>{const r=document.querySelector('#nm').getBoundingClientRect();return [r.top,r.bottom]})()";b0=dp.evaluate(box);dp.focus('#nm');dp.evaluate("document.documentElement.style.setProperty('--kb','336px')");dp.wait_for_timeout(300);b1=dp.evaluate(box);s(dp,'myname_kb');ok(b0==b1 and b1[0]>0 and b1[1]<844-336,f'עם מקלדת: שדה השם לא זז ונשאר גלוי {b1}');ok(dp.evaluate("parseFloat(getComputedStyle(document.querySelector('#nm')).fontSize)")>=16,'אין הגדלה אוטומטית של המסך');dp.evaluate("document.documentElement.style.setProperty('--kb','0px')");dp.fill('#nm','עידן');dp.click('#sv');dp.wait_for_timeout(900);ok('תפוס' in dp.inner_text('body') and dp.locator('#nm').count()==1,'שם תפוס: נשארים בחלון');dp.fill('#nm','דנוש');dp.click('#sv');dp.wait_for_timeout(2600);ok(dp.evaluate(did)==i0 and 'דנוש' in dp.evaluate("localStorage.getItem('havuyacht-live.last')"),'השם הוחלף, אותו חשבון, והטלפון זוכר אותו')
         dp.click('.tabs [data-k=money]');dp.wait_for_timeout(400);ok('105' in dp.inner_text('#bal'),'הכסף לא זז');sync(a);crew();ok('דנוש' in a.inner_text('#main') and 'קודם: ' in a.inner_text('#main'),'המנהל רואה את השם החדש ואת הקודם');s(a,'renamed')
-        nw=phone(L);nw.fill('[name=name]','אחר');nw.click('.gcard .btn.pri');nw.wait_for_timeout(1000);ok('קודם: ' in nw.inner_text('.nms'),'בחזרה לחשבון מופיע גם השם הקודם');s(nw,'back_old');nw.get_by_role('button',name='דנוש').click();nw.wait_for_timeout(900);sync(a);tap(a,'לאשר');nw.wait_for_timeout(6500);ok(nw.evaluate(did)==i0,'וחוזרים לאותו חשבון גם אחרי שינוי שם')
+        nw=phone(L);tap(nw,'כבר נרשמתי פעם');ok('קודם: ' in nw.inner_text('.nms'),'בחזרה לחשבון מופיע גם השם הקודם');s(nw,'back_old');nw.get_by_role('button',name='דנוש').click();nw.wait_for_timeout(900);sync(a);tap(a,'לאשר');nw.wait_for_timeout(6500);ok(nw.evaluate(did)==i0,'וחוזרים לאותו חשבון גם אחרי שינוי שם')
         # שער מהשרת: הוצאה חדשה מקבלת אותו, וקודמת לא זזה
         sql("insert into havuyacht.rates(day,v) values(current_date,35820)");sync(nw);nw.click('.tabs [data-k=money]');nw.click('.dock .btn');nw.wait_for_timeout(500);nw.click('[data-n=cur] [data-v=EUR]');nw.wait_for_timeout(200);ok(nw.input_value('[name=r]')=='3.582' and 'לפי השער' in nw.inner_text('#rt'),'שער אירו מהשרת, עם תאריך');nw.screenshot(path=out+'/rate.png');nw.keyboard.press('Escape');nw.wait_for_timeout(500);ok('105' in nw.inner_text('#bal'),'והמאזן לא זז')
         # הרשאות של חבר רגיל
@@ -104,6 +101,7 @@ try:
         # לילה ומסך קטן
         for nm,vp in(('small',{'width':320,'height':568}),('night',{'width':390,'height':844})):
             w.set_viewport_size(vp);w.evaluate("l=>Look.set(l)",'night' if nm=='night' else 'day');s(w,'install_'+nm)
+        e0=members();e1=phone(L,True,'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36');e1.fill('[name=name]','חבר ראשון');s(e1,'desk');e1.click('.gcard .btn.pri');e1.wait_for_timeout(1500);ok(e1.locator('#sv').count()==1 and members()==e0+1,'שם אחד ולחיצה אחת: ישר לעיצוב הדמות');s(e1,'desk_in')
         ok(not er,'בלי שגיאות '+'\n'.join(dict.fromkeys(er)));b.close()
 finally:
     su(f"{B}/pg_ctl -D {D}/db -m immediate stop");shutil.rmtree(D,ignore_errors=True)
