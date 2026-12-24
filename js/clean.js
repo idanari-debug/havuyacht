@@ -13,7 +13,7 @@ export function clean(x) {
   // דמות: רק ערכים שקיימים בבחירה. חסר משהו שהציור צריך? יורדת כולה, ומוצגת הדמות האוטומטית
   if (d.look) { const l = Object.fromEntries(Object.entries(d.look).filter(([k, v]) => LOOK[k] ? LOOK[k][v] != null : Number.isInteger(v))); if (!LOOK.skin[l.skin] || !LOOK.hair[l.hair] || !LOOK.suit[l.suit] || l.g > 1 || l.cut == null) delete d.look; else d.look = l; }
   if (d.type === 'say') d.t = String(d.t ?? '');
-  if (d.type === 'poll') d.opts = (d.opts || []).map(String); if (d.type === 'ask') d.fields = (d.fields || []).map(String);
+  if (d.type === 'poll') { d.opts = (d.opts || []).map(String); d.anon = d.anon === true; } if (d.type === 'ask') d.fields = (d.fields || []).map(String);
   if (d.type === 'reel' && !['tiktok', 'instagram', 'youtube', 'file'].includes(d.src)) d.src = 'file';
   return d;
 }

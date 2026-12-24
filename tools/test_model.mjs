@@ -34,3 +34,16 @@ assert.equal(M.settle({ a: 500, b: -500, c: 300, d: -300 }).length, 2); assert.e
 assert.equal(M.toEur(39000, 'ILS', 39000), 10000); assert.equal(M.daysTo('2027-06-12', new Date('2026-12-22T08:00:00Z')), 172); assert.equal(M.daysTo('2027-06-12', new Date('2026-12-22T22:30:00Z')), 171);
 assert.equal(M.link('תראו https://www.tiktok.com/@a.b/video/6718335390845095173?_r=1').id, '6718335390845095173'); assert.equal(M.link('https://www.instagram.com/reel/Cx1_-aB/?igsh=1').id, 'Cx1_-aB'); assert.equal(M.link('https://vm.tiktok.com/ZMabc/').src, 'tiktok'); assert.equal(M.link('https://evil.com/tiktok.com/video/1'), null);
 console.log(`עבר: 3000 תרחישים, ${checks} בדיקות, עד ${maxT} העברות לסגירה`);
+// בדיקה עצמאית של "כמה שפחות העברות": חיפוש מלא של כל דרך לחלק לקבוצות שמתאפסות, מול settle. ולידה הדרך הפשוטה של אפליקציות אחרות (הגדול משלם לגדול)
+{
+  const best = v => { v = v.filter(x => x); if (!v.length) return 0; let b = 99; const [h, ...r] = v; for (let m = 0; m < 1 << r.length; m++) { let s = h, n = 1; const rest = []; r.forEach((x, i) => { if (m >> i & 1) { s += x; n++; } else rest.push(x); }); if (s === 0) b = Math.min(b, n - 1 + best(rest)); } return b; };
+  const greedy = v => { v = v.filter(x => x); let n = 0; while (v.length) { v.sort((a, b) => a - b); const x = Math.min(-v[0], v[v.length - 1]); v[0] += x; v[v.length - 1] -= x; v = v.filter(q => q); n++; } return n; };
+  let same = 0, win = 0, G = 0, S = 0, T = 0; const N = 1500;
+  for (let k = 0; k < N; k++) {
+    const ms = mk(3 + R(5)).map(m => ({ id: m.id })), E = Array.from({ length: 2 + R(8) }, (_, i) => { const ids = ms.filter(() => R(3)).map(m => m.id); if (!ids.length) ids.push(ms[0].id); return { id: 'q' + i, eur: 5000 * ids.length * (1 + R(4)), who: 'some', ids, not: [], mode: 'eq', payer: pick(ms).id }; });
+    const net = M.ledger(E, [], ms), s = M.settle(net).length, o = best(Object.values(net)); assert.equal(s, o, 'לא מינימום'); same++; const g = greedy(Object.values(net)); if (g > s) win++; G += g; S += s; T += M.tangle(E, [], ms); assert.ok(M.tangle(E, [], ms) >= s || s === 0);
+    // הוצאה חדשה באמצע, אחרי שרק חלק הוחזר: עדיין מינימום, ועדיין הכל נסגר
+    const pays = M.settle(net).slice(0, R(3)), E2 = [...E, { id: 'z', eur: 5000 * ms.length, who: 'all', not: [], mode: 'eq', payer: pick(ms).id }], n2 = M.ledger(E2, pays, ms), t2 = M.settle(n2); assert.equal(t2.length, best(Object.values(n2))); assert.ok(Object.values(M.ledger(E2, [...pays, ...t2], ms)).every(x => !x));
+  }
+  console.log(`מינימום העברות: ${same} מצבים זהים לחיפוש מלא. ב־${win} מהם הדרך הפשוטה דורשת יותר. סך הכל: בלי קיזוז ${T}, הדרך הפשוטה ${G}, אצלנו ${S}`);
+}

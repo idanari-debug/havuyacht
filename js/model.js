@@ -45,10 +45,18 @@ export function settle(net) {
   }
   return out.sort((p, q) => q.eur - p.eur);
 }
+// כמה החזרים היו בלי הקיזוז: כל זוג אנשים שיש ביניהם חוב פתוח, הוצאה אחרי הוצאה. להשוואה בלבד
+export function tangle(exps, pays, members) {
+  const d = {}, add = (a, b, x) => { if (a === b || !x) return; const [k, v] = a < b ? [a + '|' + b, x] : [b + '|' + a, -x]; d[k] = (d[k] || 0) + v; };
+  exps.forEach(e => { for (const [id, x] of Object.entries(shares(e, members))) add(id, e.payer, x); }); pays.forEach(p => add(p.from, p.to, -p.eur));
+  return Object.values(d).filter(x => Math.abs(x) >= 100).length;
+}
 // מה כדאי לאדם אחד לעשות עכשיו. מי שחייב לשלושה אנשים ומעלה מעביר פעם אחת לקופה, והשאר מקבלים זיכוי
 export function advice(net, me) {
   const t = settle(net), n = {}; t.forEach(x => { n[x.from] = (n[x.from] || 0) + 1; }); const kit = id => id !== KITTY && n[id] >= 3, mine = t.filter(x => x.from === me), got = t.filter(x => x.to === me);
-  return { pay: kit(me) ? [{ from: me, to: KITTY, eur: mine.reduce((a, x) => a + x.eur, 0) }] : mine, instead: kit(me) ? mine.length : 0, get: got.filter(x => !kit(x.from)), via: got.filter(x => kit(x.from)).reduce((a, x) => a + x.eur, 0) };
+  // פחות משקל לא שווה העברה. זה נשאר במאזן ומתקזז בהוצאה הבאה
+  const big = l => l.filter(x => x.eur >= 100);
+  return { pay: kit(me) ? [{ from: me, to: KITTY, eur: mine.reduce((a, x) => a + x.eur, 0) }] : big(mine), instead: kit(me) ? mine.length : 0, get: big(got.filter(x => !kit(x.from))), via: got.filter(x => kit(x.from)).reduce((a, x) => a + x.eur, 0) };
 }
 // מה השתנה לכל אחד בגלל שאדם מסוים הצטרף
 export function joinEffect(id, exps, pays, members) {

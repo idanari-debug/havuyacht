@@ -31,7 +31,9 @@ export async function closeSheet() {
   if (p.isConnected) { h.innerHTML = ''; document.documentElement.classList.remove('has-sheet'); last && last.isConnected && last.focus({ preventScroll: true }); }
   f && f(); document.dispatchEvent(new Event('still'));
 }
-addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+// סגירה מיידית, בלי תנועה ובלי מה שקורה בסגירה רגילה. לסיור בלבד
+export function dropSheet() { const h = $('#sheet'); onShut = null; h.innerHTML = ''; document.documentElement.classList.remove('has-sheet', 'deep'); clearTimeout(tt); $('#toast').classList.remove('show'); }
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#tour')) closeSheet(); });
 function pull(p) { // משיכה מטה סוגרת
   let y0 = null, dy = 0; const g = $('.grab', p);
   g.onpointerdown = e => { y0 = e.clientY; dy = 0; g.setPointerCapture(e.pointerId); };
