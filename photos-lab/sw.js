@@ -2,7 +2,7 @@
 // שייך רק לדף הניסיון. האישור נקרא מהמכשיר ולא מופיע בשום כתובת.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
-const pass = () => new Promise((res, rej) => { const o = indexedDB.open('havuyacht-photos', 1); o.onupgradeneeded = () => { o.result.createObjectStore('kv'); o.result.createObjectStore('q', { keyPath: 'cid' }); }; o.onerror = () => rej(o.error); o.onsuccess = () => { const d = o.result, r = d.transaction('kv').objectStore('kv').get('view'); r.onsuccess = () => { d.close(); res(r.result); }; r.onerror = () => { d.close(); rej(r.error); }; }; });
+const pass = () => new Promise((res, rej) => { const o = indexedDB.open('havuyacht-photos'); o.onupgradeneeded = () => o.transaction.abort(); o.onerror = () => rej(o.error); o.onsuccess = () => { const d = o.result, r = d.transaction('kv').objectStore('kv').get('view'); r.onsuccess = () => { d.close(); res(r.result); }; r.onerror = () => { d.close(); rej(r.error); }; }; });
 // האישור נגמר באמצע? מבקשים מהדף חדש ומחכים לו, והנגן לא מרגיש
 const fresh = async () => { for (let i = 0; i < 40; i++) { const v = await pass(); if (v && v.until > Date.now()) return v; if (i % 10 === 0) (await self.clients.matchAll()).forEach(c => c.postMessage('pass')); await new Promise(r => setTimeout(r, 250)); } return null; };
 self.addEventListener('fetch', e => {

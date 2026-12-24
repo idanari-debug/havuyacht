@@ -10,9 +10,16 @@ async function call(a, more = {}) {
   if (!r.ok || j.error) throw Object.assign(new Error(j.error || 'משהו לא הצליח'), { kind: j.kind, status: r.status }); return j;
 }
 // ---------- שמירה בטלפון, כדי שהעלאה שנקטעה תמשיך גם אחרי סגירה ----------
-let dbp; const db = () => dbp ||= new Promise((res, rej) => { const o = indexedDB.open('havuyacht-photos', 1); o.onupgradeneeded = () => { o.result.createObjectStore('kv'); o.result.createObjectStore('q', { keyPath: 'cid' }); }; o.onsuccess = () => res(o.result); o.onerror = () => rej(o.error); });
+// האייפון מאבד את הגישה לקובץ שנבחר ברגע שהדפדפן נסגר, גם אם הקובץ עצמו נשמר. לכן שומרים את התוכן, בחלקים, ומעלים רק מהם
+const PART = 4194304, GONE = 'הדפדפן נסגר לפני שהקובץ נשמר בטלפון. צריך לבחור אותו שוב';
+let dbp; const db = () => dbp ||= new Promise((res, rej) => { const o = indexedDB.open('havuyacht-photos', 2);
+  o.onupgradeneeded = () => { const d = o.result, has = n => d.objectStoreNames.contains(n); if (!has('kv')) d.createObjectStore('kv'); const m = d.createObjectStore('m', { keyPath: 'cid' }); d.createObjectStore('p');
+    if (has('q')) { const c = o.transaction.objectStore('q').openCursor(); c.onsuccess = () => { const k = c.result; if (!k) return d.deleteObjectStore('q'); const { blob, ...x } = k.value; m.put({ ...x, saved: false, stop: GONE, need: true }); k.continue(); }; } };
+  o.onsuccess = () => { o.result.onversionchange = () => { o.result.close(); dbp = null; }; res(o.result); }; o.onerror = () => { dbp = null; rej(o.error); }; });
 const tx = async (n, mode, f) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction(n, mode), r = f(t.objectStore(n)); t.oncomplete = () => res(r && r.result); t.onerror = t.onabort = () => rej(t.error); }); };
-const queue = () => tx('q', 'readonly', s => s.getAll()), keep = x => tx('q', 'readwrite', s => s.put(x)), forget = c => tx('q', 'readwrite', s => s.delete(c));
+const queue = () => tx('m', 'readonly', s => s.getAll()), keep = x => tx('m', 'readwrite', s => s.put(x));
+const forget = async c => { gone.add(c); mem.delete(c); await tx('m', 'readwrite', s => s.delete(c)); await tx('p', 'readwrite', s => s.delete(IDBKeyRange.bound([c], [c, []]))); };
+const mem = new Map(), gone = new Set(), copying = new Set(), ready = x => !x.stop && (x.saved || mem.has(x.cid));
 // ---------- תוצאות ----------
 const R = [['up-img', 'תמונה עלתה'], ['up-vid', 'סרטון עלה'], ['how', 'דרך ההעלאה'], ['cut', 'העלאה שנקטעה המשיכה'], ['thumb', 'תמונה ממוזערת מגוגל'], ['full', 'תמונה מקורית'], ['stream', 'סרטון מתנגן תוך כדי טעינה'], ['blob', 'סרטון מתנגן אחרי הורדה'], ['save', 'שמירה לטלפון'], ['del', 'מחיקה']], RK = 'havuyacht-photos.res';
 let res = {}; try { res = JSON.parse(localStorage.getItem(RK)) || {}; } catch (e) {}
@@ -26,10 +33,24 @@ async function awake(on) { try { if (on && !lock && document.visibilityState ===
 const timed = async (u, o, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { return await fetch(u, { ...o, signal: c.signal }); } finally { clearTimeout(t); } };
 // ספארי נתקע כששולחים ישירות חלק מקובץ ששמור בטלפון, ולכן קוראים כל חלק לזיכרון לפני השליחה
 const late = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('late')), ms); })]).finally(() => clearTimeout(t)); };
+const lost = () => Object.assign(new Error('הטלפון לא הצליח לקרוא את הקובץ. צריך לבחור אותו שוב'), { need: true });
 async function piece(x, a, b) {
-  for (let i = 0; i < 3; i++) { try { const src = i ? (await tx('q', 'readonly', s => s.get(x.cid))).blob : x.blob, buf = await late(src.slice(a, b).arrayBuffer(), 15000); if (buf.byteLength === b - a) return new Blob([buf]); } catch (e) {} await wait(400); }
-  throw Object.assign(new Error('הטלפון לא הצליח לקרוא שוב את הקובץ. להוריד מהרשימה ולבחור אותו מחדש'), { kind: 'read' });
+  if (!x.saved) { const f = mem.get(x.cid); try { return new Blob([await late(f.slice(a, b).arrayBuffer(), 20000)]); } catch (e) { throw lost(); } }
+  const out = []; for (let i = Math.floor(a / PART); i * PART < b; i++) { const buf = await tx('p', 'readonly', s => s.get([x.cid, i])); if (!buf) throw lost(); const o = i * PART; out.push(new Uint8Array(buf, Math.max(0, a - o), Math.min(b - o, buf.byteLength) - Math.max(0, a - o))); }
+  const part = new Blob(out); if (part.size !== b - a) throw lost(); return part;
 }
+// מעתיק את הקובץ לטלפון, חלק אחרי חלק. אין מקום? מעלים ישר מהבחירה, ואז אסור לסגור
+async function copy(x, f) {
+  try {
+    for (let i = 0; i * PART < f.size; i++) { let buf; try { buf = await late(f.slice(i * PART, Math.min(f.size, (i + 1) * PART)).arrayBuffer(), 30000); } catch (e) { throw lost(); } if (gone.has(x.cid)) return; await tx('p', 'readwrite', s => s.put(buf, [x.cid, i])); line(x.cid, `נשמר בטלפון, ${Math.round(Math.min(f.size, (i + 1) * PART) / f.size * 100)}%`); }
+    x.saved = true;
+  } catch (e) {
+    await tx('p', 'readwrite', s => s.delete(IDBKeyRange.bound([x.cid], [x.cid, []]))).catch(() => {});
+    if (e.need) { x.stop = e.message; x.need = true; } else { mem.set(x.cid, f); online('אין מספיק מקום פנוי בטלפון לשמור את הקבצים. לא לסגור את הדף עד שההעלאה מסתיימת'); }
+  }
+  if (gone.has(x.cid)) return; await keep(x);
+}
+const line = (c, t) => { const d = document.querySelector(`[data-c="${c}"] small`); if (d) d.textContent = t; };
 // שליחה עם התקדמות חיה. אם שום דבר לא זז 25 שניות, עוצרים ומנסים שוב
 const put = (url, range, part, tick) => new Promise((ok, no) => {
   const q = new XMLHttpRequest(); let t; const alive = () => { clearTimeout(t); t = setTimeout(() => q.abort(), 25000); };
@@ -66,24 +87,34 @@ function bar(x, at) { live[x.cid] = at = Math.min(at, x.size); const d = documen
 // שלושה קבצים במקביל, ומתוכם סרטון אחד לכל היותר, כדי שתמונות לא יחכו לו
 const on = new Set(), nap = ms => Promise.race([wait(ms), new Promise(r => addEventListener('online', r, { once: true }))]); let lanes = 0, total = 0, went = 0;
 const isVid = x => x.mime.startsWith('video');
-async function pick() { const l = (await queue()).sort((a, b) => a.n - b.n); if (!on.size && !l.some(x => !x.stop)) return null; const v = l.some(x => on.has(x.cid) && isVid(x)), x = l.find(x => !x.stop && !on.has(x.cid) && !(v && isVid(x))); if (x) on.add(x.cid); return x; }
+async function pick() { const l = (await queue()).sort((a, b) => a.n - b.n); const v = l.some(x => on.has(x.cid) && isVid(x)), x = l.find(x => ready(x) && !on.has(x.cid) && !(v && isVid(x))); if (x) on.add(x.cid); return x; }
 async function lane() {
   let pause = 2000;
   for (let x; (x = await pick());) {
     try { await one(x); went++; pause = 2000; online(''); }
-    catch (e) { if (!(e instanceof Off) && e.kind !== 'later') { x.stop = e.message; await keep(x); say(e.message); } else { online('אין קליטה טובה כרגע. הקבצים שמורים בטלפון וממשיכים לבד'); await nap(pause); pause = Math.min(30000, pause * 2); } }
+    catch (e) { if (!(e instanceof Off) && e.kind !== 'later') { x.stop = e.message; if (e.need) x.need = true; if (!gone.has(x.cid)) await keep(x); say(e.message); } else { online('אין קליטה טובה כרגע. הקבצים שמורים בטלפון וממשיכים לבד'); await nap(pause); pause = Math.min(30000, pause * 2); } }
     finally { on.delete(x.cid); } drawQ();
   }
 }
 async function run() {
-  if (!lanes) { total = (await queue()).filter(x => !x.stop).length; went = 0; }
+  if (!total) { total = (await queue()).filter(x => !x.stop).length; went = 0; }
   busy = true; awake(true); drawQ();
-  while (lanes < 3) { lanes++; lane().catch(e => say('הטלפון לא הצליח לשמור את הקובץ: ' + e.message)).finally(async () => { if (--lanes) return; busy = false; awake(false); await drawQ(); drawAll().catch(() => {}); if ((await queue()).some(x => !x.stop)) run(); }); }
+  while (lanes < 3) { lanes++; lane().catch(e => say('הטלפון לא הצליח לשמור את הקובץ: ' + e.message)).finally(async () => { if (--lanes) return; const l = await queue(); if (l.some(ready)) return run(); if (copying.size) return; busy = false; awake(false); if (went) online(went === 1 ? 'הקובץ הגיע לתיקייה' : `${went} קבצים הגיעו לתיקייה`); total = went = 0; await drawQ(); drawAll().catch(() => {}); }); }
 }
 const day = f => { const d = new Date(f.lastModified || Date.now()), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const uuid = () => crypto.randomUUID();
-async function add(files) { say(''); try { await navigator.storage?.persist?.(); } catch (e) {} let n = Date.now(); for (const f of files) { const mime = f.type || (/\.mov$/i.test(f.name) ? 'video/quicktime' : /\.mp4$/i.test(f.name) ? 'video/mp4' : 'image/jpeg'); try { await keep({ cid: uuid(), n: n++, blob: f, name: f.name, mime, size: f.size, day: day(f) }); total += lanes ? 1 : 0; } catch (e) { say('אין מספיק מקום פנוי בטלפון לשמור את ' + f.name); } } run(); }
-async function drawQ() { const a = (await queue()).sort((a, b) => a.n - b.n); show('s-q', a.length > 0); const go = a.filter(x => !x.stop).length, l = a.filter(x => x.stop || on.has(x.cid)); if (!l.length) l.push(...a.slice(0, 1)); $('q-n').textContent = go && total > 1 ? `עלו ${Math.max(0, total - go)} מתוך ${total}` : ''; $('q').replaceChildren(...l.map(x => { const d = document.createElement('div'); d.className = 'it'; d.dataset.c = x.cid; d.innerHTML = '<div class="nm"></div><div class="bar"><i></i></div><small class="mut"></small>'; d.firstChild.textContent = x.name; d.querySelector('i').style.width = Math.round((live[x.cid] || 0) / x.size * 100) + '%'; d.querySelector('small').textContent = x.stop || (live[x.cid] ? `${mb(live[x.cid])} מתוך ${mb(x.size)}` : `ממתין, ${mb(x.size)}`); if (x.stop) { const r = document.createElement('div'); r.className = 'row'; r.append(btn('לנסות שוב', async () => { delete x.stop; await keep(x); say(''); run(); }), btn('להוריד מהרשימה', async () => { await forget(x.cid); if (x.id) call('del', { id: x.id }).catch(() => {}); drawQ(); })); d.append(r); } return d; })); }
+async function add(files) {
+  say(''); online(''); busy = true; awake(true); try { await navigator.storage?.persist?.(); } catch (e) {}
+  let n = Date.now(); const old = await queue(), l = files.map(f => [{ cid: uuid(), n: n++, name: f.name, mime: f.type || (/\.mov$/i.test(f.name) ? 'video/quicktime' : /\.mp4$/i.test(f.name) ? 'video/mp4' : 'image/jpeg'), size: f.size, day: day(f), saved: false }, f]);
+  for (const [x] of l) { const o = old.find(o => o.need && !gone.has(o.cid) && o.name === x.name); if (o) await drop(o); copying.add(x.cid); await keep(x); }
+  if (!total) { total = l.length; went = 0; } else total += l.length; await drawQ();
+  // תמונות לפני סרטונים, כדי שיהיו מוגנות מהר
+  for (const [x, f] of [...l].sort((a, b) => isVid(a[0]) - isVid(b[0]))) { await copy(x, f).catch(e => say(e.message)); copying.delete(x.cid); run(); }
+}
+const drop = async x => { await forget(x.cid); if (x.id) call('del', { id: x.id }).catch(() => {}); };
+// מה שלא הספיק להישמר לפני סגירה נשאר ברשימה, עם הסבר
+const sweep = async () => { for (const x of await queue()) if (!x.stop && !x.saved && !mem.has(x.cid) && !copying.has(x.cid)) { x.stop = GONE; x.need = true; await keep(x); } };
+async function drawQ() { const a = (await queue()).sort((a, b) => a.n - b.n); show('s-q', a.length > 0); const go = a.filter(x => !x.stop).length, l = a.filter(x => x.stop || on.has(x.cid)); if (l.every(x => x.stop)) l.push(...a.filter(x => !x.stop).slice(0, 1)); $('q-n').textContent = go && total > 1 ? `עלו ${went} מתוך ${total}` : ''; $('q').replaceChildren(...l.map(x => { const d = document.createElement('div'); d.className = 'it'; d.dataset.c = x.cid; d.innerHTML = '<div class="nm"></div><div class="bar"><i></i></div><small class="mut"></small>'; d.firstChild.textContent = x.name; d.querySelector('i').style.width = Math.round((live[x.cid] || 0) / x.size * 100) + '%'; d.querySelector('small').textContent = x.stop || (live[x.cid] ? `${mb(live[x.cid])} מתוך ${mb(x.size)}` : `${copying.has(x.cid) ? 'נשמר בטלפון' : 'ממתין'}, ${mb(x.size)}`); if (x.stop) { const r = document.createElement('div'); r.className = 'row'; r.append(x.need ? btn('לבחור שוב', async () => { $('f-up').click(); }) : btn('לנסות שוב', async () => { delete x.stop; await keep(x); say(''); run(); }), btn('להוריד מהרשימה', async () => { await drop(x); say(''); drawQ(); })); d.append(r); } return d; })); }
 // ---------- צפייה ----------
 let view = null;
 let getting = null; const pass = () => view && view.until > Date.now() + 300000 ? Promise.resolve(view.view) : getting ||= renew().finally(() => { getting = null; });
@@ -112,7 +143,7 @@ async function start() {
   ['s-in', 's-wait', 's-keys', 's-link', 's-up', 's-res'].forEach(i => show(i, false)); if (!api.hasSession()) return show('s-in', true);
   let s; try { s = await call('status'); } catch (e) { say(e.message); if (e.status === 401) { await api.signOut(); show('s-in', true); } else if (e instanceof Off) addEventListener('online', start, { once: true }); return; }
   if (!s.linked) { if (!s.owner) return show('s-wait', true); return show(s.keys ? 's-link' : 's-keys', true); }
-  show('s-up', true); show('s-res', true); drawRes(); drawAll().catch(e => say(e.message)); run();
+  show('s-up', true); show('s-res', true); drawRes(); drawAll().catch(e => say(e.message)); await sweep(); run();
 }
 $('b-in').onclick = async () => { const m = /#m=([A-Za-z0-9+/=]+)/.exec($('link').value); if (!m) return say('זה לא קישור אישי. מעתיקים אותו מההגדרות באפליקציה'); try { say(''); await api.acceptMove(m[1]); $('link').value = ''; start(); } catch (e) { say(e.message); } };
 $('b-keys').onclick = $('b-rekeys').onclick = () => $('f-keys').click();
