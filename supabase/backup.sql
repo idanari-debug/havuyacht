@@ -1,7 +1,7 @@
 -- גיבוי אוטומטי של נתוני Havuyacht בלבד. מריצים אחרי group.sql, spotify.sql ו־push.sql. אפשר להריץ שוב: קוד הגיבוי לא מתחלף.
 -- כל לילה: צילום של הטבלאות, מוצפן בקוד גיבוי, עם פענוח לבדיקה לפני שהוא נשמר. נשמרים 14 ימים אחרונים ועוד 8 ימי ראשון.
 -- הקוד נוצר כאן, מוצג פעם אחת בסוף ההרצה, ולא נכתב בשום קובץ. האפליקציה אף פעם לא מקבלת אותו.
--- לא בצילום: מפתחות ההתראות, הטלפונים הרשומים להתראות והחיבור לספוטיפיי. אחרי שחזור מלא מפעילים אותם מחדש.
+-- לא בצילום: מפתחות ההתראות, הטלפונים הרשומים להתראות והחיבורים לספוטיפיי ולגוגל. התמונות עצמן בגוגל, וכאן רק הרשימה שלהן. אחרי שחזור מלא מפעילים אותם מחדש.
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 create table if not exists havuyacht.backups (n bigint generated always as identity primary key, day date not null, kind text not null default 'night' check (kind in ('night', 'before')), data text not null, docs int not null, sum text not null, at timestamptz not null default now());
@@ -13,10 +13,12 @@ insert into havuyacht.backup_key (code) select string_agg(substr('ABCDEFGHJKMNPQ
 
 -- הצילום עצמו. טבלה שעוד לא קיימת פשוט לא נכנסת
 create or replace function havuyacht.snap() returns jsonb language plpgsql set search_path = '' as $$ declare o jsonb := '{}'; t text; r jsonb; begin
-  foreach t in array array['groups', 'members', 'docs', 'history', 'merges', 'rates', 'spotify', 'spotify_songs', 'apple', 'apple_songs'] loop
+  foreach t in array array['groups', 'members', 'docs', 'history', 'merges', 'rates', 'spotify', 'spotify_songs', 'apple', 'apple_songs', 'photos', 'photos_days', 'photos_files'] loop
     if to_regclass('havuyacht.' || t) is null then continue; end if;
     execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]'') from havuyacht.%I x', t) into r;
     if t = 'spotify' then select coalesce(jsonb_agg(v - array['refresh', 'access', 'access_until', 'new_member', 'new_client', 'state_hash', 'verifier', 'state_at', 'lock_until']), '[]') into r from jsonb_array_elements(r) v; end if;
+    if t = 'photos' then select coalesce(jsonb_agg(v - array['secret', 'reader_key', 'refresh', 'access', 'access_until', 'view', 'view_until', 'state_hash', 'verifier', 'state_at']), '[]') into r from jsonb_array_elements(r) v; end if;
+    if t = 'photos_files' then select coalesce(jsonb_agg(v - 'url'), '[]') into r from jsonb_array_elements(r) v; end if;
     o := o || jsonb_build_object(t, r);
   end loop; return jsonb_build_object('format', 'havuyacht-server-1', 'at', now(), 'tables', o); end $$;
 
@@ -46,8 +48,9 @@ declare j jsonb; t text; r jsonb; c text; k int; o jsonb := '{}'; mg record; beg
   for mg in select x.info -> 'from' ->> 'id' f, x.info -> 'to' ->> 'id' o from havuyacht.merges x order by x.at loop
     j := jsonb_set(j, '{tables,members}', (select coalesce(jsonb_agg(v), '[]') from jsonb_array_elements(j -> 'tables' -> 'members') v where v ->> 'id' <> mg.f));
     j := jsonb_set(j, '{tables,docs}', (select coalesce(jsonb_agg(case when position(mg.f in v::text) > 0 then v || jsonb_build_object('member', case when v ->> 'member' = mg.f then mg.o else v ->> 'member' end, 'body', havuyacht.swap(v -> 'body', mg.f, mg.o)) else v end), '[]') from jsonb_array_elements(j -> 'tables' -> 'docs') v));
+    if j -> 'tables' ? 'photos_files' then j := jsonb_set(j, '{tables,photos_files}', (select coalesce(jsonb_agg(case when v ->> 'member' = mg.f then v || jsonb_build_object('member', mg.o) else v end), '[]') from jsonb_array_elements(j -> 'tables' -> 'photos_files') v)); end if;
   end loop;
-  foreach t in array array['groups', 'members', 'docs', 'history', 'merges', 'rates', 'spotify', 'spotify_songs', 'apple', 'apple_songs'] loop
+  foreach t in array array['groups', 'members', 'docs', 'history', 'merges', 'rates', 'spotify', 'spotify_songs', 'apple', 'apple_songs', 'photos', 'photos_days', 'photos_files'] loop
     r := j -> 'tables' -> t; if r is null or jsonb_array_length(r) = 0 or to_regclass('havuyacht.' || t) is null then continue; end if;
     -- רק עמודות שקיימות היום וגם בגיבוי, כך שגיבוי ישן נכנס גם אחרי שהמבנה גדל. את המנהל קובעים אחרי שהחברים קיימים
     select string_agg(quote_ident(a.attname), ', ' order by a.attnum) into c from pg_catalog.pg_attribute a where a.attrelid = to_regclass('havuyacht.' || t) and a.attnum > 0 and not a.attisdropped and r -> 0 ? a.attname and not (t = 'groups' and a.attname = 'owner');

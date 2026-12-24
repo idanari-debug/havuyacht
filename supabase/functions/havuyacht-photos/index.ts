@@ -1,9 +1,9 @@
 // אלבום משותף בגוגל דרייב. הקבצים עוברים ישר בין הטלפון לגוגל, והשרת רק נותן אישורים.
 // העלאה: כתובת חד־פעמית לקובץ אחד. צפייה: אישור לשעה, לקריאה בלבד, שרואה רק את התיקייה של הטיול.
-const ORIGIN = 'https://idanari-debug.github.io', PAGE = ORIGIN + '/havuyacht/photos-lab/lab.html?live';
+const ORIGIN = 'https://idanari-debug.github.io', PAGE = ORIGIN + '/havuyacht/connected.html';
 const H = { 'Access-Control-Allow-Origin': ORIGIN, 'Access-Control-Allow-Headers': 'apikey, content-type, x-t, x-id, x-range', 'Access-Control-Allow-Methods': 'POST, PUT', 'Access-Control-Max-Age': '7200', Vary: 'Origin', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
 const out = (x: unknown, status = 200) => new Response(JSON.stringify(x), { status, headers: H });
-const back = (r: string) => new Response(null, { status: 302, headers: { Location: PAGE + '#' + r, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
+const back = (r: string) => new Response(null, { status: 302, headers: { Location: PAGE + '#g-' + r, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' } });
 const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const enc = (s: string) => new TextEncoder().encode(s), rnd = () => b64(crypto.getRandomValues(new Uint8Array(48)));
 const go = (u: string, o: RequestInit = {}, ms = 15000) => fetch(u, { ...o, signal: AbortSignal.timeout(ms) });
@@ -50,6 +50,8 @@ export async function handle(req: Request, base: string, secret: string): Promis
   // כמה כבר הגיע לגוגל. null: הכתובת פגה
   const where = async (url: string, size: number) => { const r = await go(url, { method: 'PUT', headers: { 'Content-Range': 'bytes */' + size, 'Content-Length': '0' } }); if (r.ok) return size; if (r.status === 308) { const m = /-(\d+)$/.exec(r.headers.get('range') || ''); return m ? +m[1] + 1 : 0; } if (r.status === 404 || r.status === 410 || r.status === 400) return null; throw new Stop('later'); };
   const there = async (d: ReturnType<typeof dr>, f: any) => { try { const j = await d(`/${f.id}?fields=id,size,trashed`); return !j.trashed && +j.size === +f.size; } catch (e) { if (e instanceof Stop && e.kind === 'missing') return false; throw e; } };
+  // התיקייה של היום. שני טלפונים יחד מקבלים את אותה אחת
+  const folderOf = async (d: ReturnType<typeof dr>, root: string, day: string) => { const mk = await db('day', { grp, day, folder: await newId(d) }); await d('', 'POST', { id: mk.folder, name: day, mimeType: DIR, parents: [root] }); return mk.folder as string; };
   try {
     if (req.method === 'PUT') {   // דרך עוקפת: חלק מקובץ עובר דרך השרת, אם הטלפון לא מצליח ישר מול גוגל
       const s = await db('file', { t: req.headers.get('x-t') || '', id: req.headers.get('x-id') || '' }); if (s.error) return out(s, s.status); grp = s.grp;
@@ -64,6 +66,7 @@ export async function handle(req: Request, base: string, secret: string): Promis
     let b: any; try { b = await req.json(); } catch { return out({ error: 'בקשה לא תקינה' }, 400); }
     if (typeof b?.t !== 'string') return out({ error: 'צריך להצטרף מחדש' }, 401);
     const t = b.t;
+    if (b.a === 'album') { const s = await db('album', { t, since: typeof b.since === 'string' ? b.since : null }); return out(s, s.status || 200); }
     if (b.a === 'status' || b.a === 'list') { const s = await db(b.a, { t }); return out(s, s.status || 200); }
     if (b.a === 'keys') { const s = await db('keys', { t, client: b.client, secret: b.secret, reader: b.reader, reader_key: b.reader_key }); if (s.error) return out(s, s.status); return out({ ok: true }); }
     if (b.a === 'start') {
@@ -78,13 +81,12 @@ export async function handle(req: Request, base: string, secret: string): Promis
     }
     if (b.a === 'open') {   // פתיחת העלאה, או המשך של אחת שנקטעה
       const c = await db('read', { t }); if (c.error) return out(c, c.status); const at = await access(c), d = dr(at);
-      const s = await db('open', { t, id: await newId(d), cid: b.cid, name: b.name, mime: b.mime, size: b.size, day: b.day }); if (s.error) return out(s, s.status);
+      const s = await db('open', { t, id: await newId(d), cid: b.cid, name: b.name, mime: b.mime, size: b.size, day: b.day, taken: typeof b.taken === 'string' ? b.taken : null, feed: b.feed === true }); if (s.error) return out(s, s.status);
       const f = s.file; if (f.state === 'gone') return out({ gone: true }); if (f.state === 'ok') return out({ id: f.id, done: true });
       if (f.url) { const n = await where(f.url, +f.size); if (n !== null && n < +f.size) return out({ id: f.id, url: f.url, at: n }); if (await there(d, f)) { await db('done', { id: f.id }); return out({ id: f.id, done: true }); } }
       else if (Date.now() - Date.parse(f.created_at) > 5000 && await there(d, f)) { await db('done', { id: f.id }); return out({ id: f.id, done: true }); }
-      const mk = await db('day', { grp, day: f.day, folder: await newId(d) }), [y, mo, dd] = f.day.split('-');
-      await d('', 'POST', { id: mk.folder, name: `${y}-${mo}-${dd}`, mimeType: DIR, parents: [c.folder] });
-      const r = await go(UP + '?uploadType=resumable&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': f.mime, 'X-Upload-Content-Length': String(f.size), Origin: ORIGIN }, body: JSON.stringify({ id: f.id, name: f.name, parents: [mk.folder], description: 'הועלה על ידי ' + s.by }) });
+      const dir = await folderOf(d, c.folder, f.day);
+      const r = await go(UP + '?uploadType=resumable&fields=id', { method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': f.mime, 'X-Upload-Content-Length': String(f.size), Origin: ORIGIN }, body: JSON.stringify({ id: f.id, name: f.name, parents: [dir], description: 'הועלה על ידי ' + s.by }) });
       if (!r.ok) throw await why(r); const url = r.headers.get('location') || ''; if (!url.startsWith('https://www.googleapis.com/')) throw new Stop('later');
       await db('url', { id: f.id, url }); return out({ id: f.id, url, at: 0 });
     }
@@ -98,6 +100,23 @@ export async function handle(req: Request, base: string, secret: string): Promis
       if (f.state === 'up' && f.url) await go(f.url, { method: 'DELETE' }).catch(() => {});
       try { await dr(await access(s))(`/${f.id}?fields=id`, 'PATCH', { trashed: true }); } catch (e) { if (!(e instanceof Stop && e.kind === 'missing')) throw e; }
       await db('gone', { id: f.id }); return out({ ok: true });
+    }
+    if (b.a === 'share') {   // פתיחה וסגירה של התיקייה למי שיש לו קישור, לצפייה בלבד. רק מי שמנהל
+      const s = await db('share', { t }); if (s.error) return out(s, s.status); const d = dr(await access(s)), at = `/${s.folder}/permissions`;
+      if (b.on === true) await d(at, 'POST', { type: 'anyone', role: 'reader', allowFileDiscovery: false });
+      else for (const p of (await d(at + '?fields=permissions(id,type)')).permissions || []) if (p.type === 'anyone') await d(`${at}/${p.id}`, 'DELETE');
+      await db('opened', { grp, on: b.on === true }); return out({ ok: true });
+    }
+    if (b.a === 'undel') {   // מהפח של גוגל בחזרה לאלבום. אחרי 30 יום הקובץ כבר לא שם
+      const s = await db('mine', { t, id: b.id }); if (s.error) return out(s, s.status); const f = s.file; if (f.state === 'ok') return out({ ok: true }); if (f.state !== 'gone' || !f.done_at) return out({ error: 'הקובץ לא נמצא' }, 404);
+      await dr(await access(s))(`/${f.id}?fields=id`, 'PATCH', { trashed: false }); await db('back', { id: f.id }); return out({ ok: true });
+    }
+    if (b.a === 'move') {   // ליום אחר: גם הקובץ עובר לתיקייה של אותו יום
+      if (!/^20\d\d-\d\d-\d\d$/.test(b.day)) return out({ error: 'בקשה לא תקינה' }, 400);
+      const s = await db('mine', { t, id: b.id }); if (s.error) return out(s, s.status); const f = s.file; if (f.state !== 'ok') return out({ error: 'הקובץ לא נמצא' }, 404); if (f.day === b.day) return out({ ok: true });
+      const d = dr(await access(s)), to = await folderOf(d, s.folder, b.day), was = (await d(`/${f.id}?fields=parents`)).parents || [];
+      if (!was.includes(to)) await d(`/${f.id}?fields=id&addParents=${to}&removeParents=${was.join(',')}`, 'PATCH', {});
+      await db('moved', { id: f.id, day: b.day }); return out({ ok: true });
     }
     return out({ error: 'פעולה לא מוכרת' }, 400);
   } catch (e) {

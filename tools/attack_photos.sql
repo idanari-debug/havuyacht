@@ -32,6 +32,17 @@ begin
   perform public.havuyacht_photos('done', '{"id":"A1"}'); r := public.havuyacht_photos('list', jsonb_build_object('t', t2)); if jsonb_array_length(r -> 'files') <> 1 or r::text like '%סודי%' then bad := bad || ' רשימה;'; end if;
   if public.havuyacht_photos('status', jsonb_build_object('t', t1))::text like '%סודי%' then bad := bad || ' מפתח דלף במצב;'; end if;
   if public.havuyacht_photos('day', jsonb_build_object('grp', g, 'day', '2027-06-12', 'folder', 'D1')) ->> 'folder' <> 'D1' or public.havuyacht_photos('day', jsonb_build_object('grp', g, 'day', '2027-06-12', 'folder', 'D2')) ->> 'folder' <> 'D1' then bad := bad || ' שתי תיקיות לאותו יום;'; end if;
+  -- האלבום: תיקייה רק למנהל, בלי מפתחות, בלי מידע על קובץ של אחר שנמחק, ורק מה שהתחדש
+  r := public.havuyacht_photos('album', jsonb_build_object('t', t2)); if r ? 'folder' or jsonb_array_length(r -> 'files') <> 1 or r::text like '%סודי%' or r::text like '%upload%' then bad := bad || ' אלבום של חבר;'; end if;
+  if not public.havuyacht_photos('album', jsonb_build_object('t', t1)) ? 'folder' then bad := bad || ' תיקייה למנהל;'; end if;
+  if public.havuyacht_photos('share', jsonb_build_object('t', t2)) ->> 'status' <> '403' then bad := bad || ' חבר רגיל פתח את התיקייה;'; end if;
+  perform public.havuyacht_photos('opened', jsonb_build_object('grp', g, 'on', true)); if not public.havuyacht_photos('album', jsonb_build_object('t', t2)) ? 'folder' then bad := bad || ' תיקייה פתוחה לא נמסרה;'; end if; perform public.havuyacht_photos('opened', jsonb_build_object('grp', g, 'on', false)); if public.havuyacht_photos('album', jsonb_build_object('t', t2)) ? 'folder' then bad := bad || ' תיקייה שנסגרה נמסרה;'; end if;
+  if public.havuyacht_photos('album', jsonb_build_object('t', t3)) ->> 'kind' <> 'off' or public.havuyacht_photos('album', '{"t":"x"}') ->> 'status' <> '401' then bad := bad || ' אלבום לזר;'; end if;
+  if public.havuyacht_photos('open', o || jsonb_build_object('t', t1, 'cid', gen_random_uuid(), 'taken', '<b>')) ->> 'error' is null then bad := bad || ' שעת צילום פגומה;'; end if;
+  perform public.havuyacht_photos('gone', '{"id":"A1"}'); r := public.havuyacht_photos('album', jsonb_build_object('t', t2, 'since', now())) -> 'files' -> 0; if not r ? 'gone' or r ? 'by' or r ? 'day' then bad := bad || ' מחיקה חשפה פרטים;'; end if;
+  perform public.havuyacht_photos('back', '{"id":"A1"}'); if public.havuyacht_photos('album', jsonb_build_object('t', t2)) -> 'files' -> 0 ? 'gone' then bad := bad || ' שחזור;'; end if;
+  -- העלאה שבוטלה באמצע לא חוזרת לחיים
+  perform public.havuyacht_photos('open', o || jsonb_build_object('t', t1, 'id', 'A9', 'cid', gen_random_uuid())); perform public.havuyacht_photos('gone', '{"id":"A9"}'); perform public.havuyacht_photos('back', '{"id":"A9"}'); if jsonb_array_length(public.havuyacht_photos('album', jsonb_build_object('t', t2)) -> 'files') <> 1 then bad := bad || ' העלאה שבוטלה חזרה;'; end if;
   reset role; update havuyacht.members set left_at = now() where grp = g and name = 'ב'; set local role service_role;
   if public.havuyacht_photos('read', jsonb_build_object('t', t2)) ->> 'status' <> '401' then bad := bad || ' מי שהוסר עדיין רואה;'; end if;
   reset role; if public.havuyacht_call('list', t1)::text like '%סודי%' then bad := bad || ' מפתח דלף ברשימה הראשית;'; end if;
