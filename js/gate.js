@@ -53,8 +53,6 @@ const V = {
   },
   // הטלפון הזה כבר היה מחובר למישהו. קודם מציעים לחזור אליו, ולא להירשם
   mine() { const l = api.last(); return ['חוזרים לסיפון', `<h2>החיבור של ${esc(l.name)} נותק</h2><p>החשבון וכל מה שנרשם בו שמורים. שולחים בקשה, ואחרי אישור ממשיכים מאותו מקום.</p>${api.door.code ? '' : `<label class="fld"><span>ההזמנה או הקוד</span><div class="pst3"><input name="code" dir="ltr" autocapitalize="characters" autocomplete="off" spellcheck="false" value="${esc(G.raw)}"><button type="button" class="btn sun" data-a="gate" data-k="paste|">הדבקה</button></div></label>`}${b('back', 'לחזור לחשבון שלי', 'pri', l.id + '|' + l.name)}${err()}${quiet('who', 'זה לא השם שלי')}`]; },
-  // לפני כל חשבון חדש, גם אם השם שונה לגמרי
-  sure() { return ['רגע לפני שעולים', `<h2>השם שלך כבר כאן?</h2><p>אם נרשמת פעם, גם בשם קצת אחר, בוחרים אותו כאן. כך לא נוצר חשבון כפול בחלוקת הכסף.</p><div class="nms">${G.list.map(x => b('back', nameOf(x), '', x.id + '|' + x.name)).join('')}</div>${b('new', `לא, ${esc(G.name)} כאן בפעם הראשונה`, 'pri')}${err()}${quiet('join', 'חזרה')}`]; },
   taken() { return ['רגע, מי זה?', `<h2>${esc(G.taken.name)} כבר ברשימה</h2><p>אם נרשמת פעם, בספארי או בטלפון אחר, אפשר לחזור לאותו חשבון.</p>${b('back', 'זה החשבון שלי', 'pri', G.taken.id + '|' + G.taken.name)}${b('join', 'לבחור שם אחר')}${err()}`]; },
   who() { return ['חוזרים לסיפון', `<h2>מה השם שלך כאן?</h2>${G.list && G.list.length ? `<div class="nms">${G.list.map(x => b('back', nameOf(x), '', x.id + '|' + x.name)).join('')}</div>` : '<p>עוד אין שמות ברשימה.</p>'}${err()}<p class="mut">יש קישור אישי שמור? הוא מכניס מיד, בלי אישור.</p>${b('paste', 'להדביק קישור אישי')}${quiet('join', 'חזרה')}`]; },
   wait() {
@@ -70,14 +68,14 @@ export async function take(text) {   // הדבקה: קוד, הזמנה שלמה 
   const r = read(text); if (r.move) { await run(() => api.acceptMove(r.move).catch(e => { throw e.status === 401 ? new Error('הקישור האישי כבר לא תקף. אפשר לחזור עם השם') : e; })); return true; }
   if (r.code) { api.setDoor({ code: r.code }); G.err = G.raw = ''; G.draw(); return true; } return false;
 }
-export async function submit(f) { const d = new FormData(f), raw = String(d.get('code') || ''); G.name = String(d.get('name') || '').trim(); G.raw = raw; document.activeElement && document.activeElement.blur(); await signUp(api.door.code || read(raw).code || raw.trim(), false); }
-const signUp = (code, sure) => run(async () => {
-  try { await api.join(code, G.name, sure); G.first = true; }
+export async function submit(f) { const d = new FormData(f), raw = String(d.get('code') || ''); G.name = String(d.get('name') || '').trim(); G.raw = raw; document.activeElement && document.activeElement.blur(); await signUp(api.door.code || read(raw).code || raw.trim()); }
+// נרשמים ונכנסים מיד, בלי שאלות (דנדול, 24.12.2026). רק שם שכבר קיים נעצר. כפול בשם אחר: המנהל מאחד
+const signUp = code => run(async () => {
+  try { await api.join(code, G.name); G.first = true; }
   catch (e) {
-    if (e.names) { api.setDoor({ code }); G.list = e.names; G.view = 'sure'; return; }
     if (e.taken) { api.setDoor({ code }); G.taken = { id: e.taken, name: e.as || G.name }; G.view = 'taken'; return; }
     if (e.closed) { const j = await api.names(code); api.setDoor({ code, owner: j.owner }); G.list = j.names; G.view = 'who'; throw e; }
-    if (/קוד/.test(e.message)) api.setDoor({ code: '' }); else if (code) api.setDoor({ code }); if (G.view === 'sure') G.view = 'join'; throw e;
+    if (/קוד/.test(e.message)) api.setDoor({ code: '' }); else if (code) api.setDoor({ code }); throw e;
   }
 });
 export async function act(k) {
@@ -85,7 +83,6 @@ export async function act(k) {
   if (a === 'skip') { skip = true; try { sessionStorage.setItem(SK, '1'); } catch (e) {} return run(async () => {}); }
   if (a === 'copy') { try { await navigator.clipboard.writeText(location.href); toast('הקישור הועתק'); } catch (e) { toast('ההעתקה לא הצליחה. לחיצה ארוכה על הכתובת למעלה'); } return; }
   if (a === 'nocode') { api.setDoor({ code: '' }); return G.draw(); }
-  if (a === 'new') return signUp(api.door.code, true);
   if (a === 'join') { G.view = 'join'; G.err = ''; return G.draw(); }
   if (a === 'stop') { api.setDoor({ back: null }); G.view = api.last() ? 'mine' : 'join'; G.err = ''; return G.draw(); }
   if (a === 'paste') { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) { return toast('לחיצה ארוכה על השדה, ואז הדבקה'); } if (!await take(t)) { G.err = 'לא מצאנו כאן הזמנה. מעתיקים את ההודעה כולה, ומנסים שוב'; G.draw(); } return; }
