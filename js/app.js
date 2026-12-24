@@ -88,7 +88,7 @@ const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d=
 const HELP = { money: 'money', gear: 'lists', task: 'lists', shop: 'lists', music: 'music', polls: 'tools', album: 'album', docs: 'tools', sys: 'sys' }, helpb = k => `<button class="ib hlp" data-a="help" data-k="${k}" aria-label="הסבר על המסך הזה">?</button>`;
 const top = (n, t, back, body = '', cls = '') => `<header class="scene ${cls} s-${n}">${scene(n)}${back ? `<button class="ib bk" data-a="tab" data-k="${back}" aria-label="חזרה">${icon('back')}</button>` : ''}${HELP[n] && t !== 'המדריך' ? helpb(HELP[n]) : ''}<div class="ttl"><h1>${t}</h1>${body}</div></header>`;
 const head = (t, back, act = '') => `<header class="top">${back ? `<button class="ib" data-a="tab" data-k="${back}" aria-label="חזרה">${icon('back')}</button>` : ''}<h1>${t}</h1>${act || (back ? '<span class="ib ghosted"></span>' : '')}</header>`;
-const nav = () => `<nav class="tabs ${tab === 'feed' ? 'dk' : ''}">${[['home', 'בית'], ['money', 'כסף'], ['lists', 'רשימות'], ['music', 'פלייליסט'], ['feed', 'הפיד']].map(([k, n]) => `<button data-a="tab" data-k="${k}" ${k === (UP[tab] || tab) ? 'aria-current="page"' : ''}>${ic(k)}<span>${n}</span>${k === (UP[tab] || tab) ? '<svg class="wv" viewBox="0 0 24 6" aria-hidden="true"><path d="M1 3.500Q4 .5 7 3T13 3T19 3T23 2.500"/></svg>' : ''}</button>`).join('')}</nav>`;
+const nav = () => `<nav class="tabs ${tab === 'feed' || tab === 'album' ? 'dk' : ''}">${[['home', 'בית'], ['money', 'כסף'], ['lists', 'רשימות'], ['music', 'פלייליסט'], ['feed', 'הפיד']].map(([k, n]) => `<button data-a="tab" data-k="${k}" ${k === (UP[tab] || tab) ? 'aria-current="page"' : ''}>${ic(k)}<span>${n}</span>${k === (UP[tab] || tab) ? '<svg class="wv" viewBox="0 0 24 6" aria-hidden="true"><path d="M1 3.500Q4 .5 7 3T13 3T19 3T23 2.500"/></svg>' : ''}</button>`).join('')}</nav>`;
 // איסוף פרטים אישיים נפתח במצב האמיתי רק אחרי שתהיה הצפנה. עד אז הוא לא מוצג שם בכלל
 const ASK = DEMO;
 // סרטון שצילמנו עולה לאותה תיקייה של האלבום. הכפתור מוצג רק כשהאלבום מחובר
@@ -130,6 +130,7 @@ function todo() {
   if (!DEMO && !SM) crewRoom.newbies().forEach(x => o.push({ i: 'card', t: `הצטרפות חדשה: ${esc(x.name)}`, s: 'לוודא שזה לא חשבון כפול', a: 'tab', k: 'crew' }));
   if (!DEMO && !SM) crewRoom.asks().forEach(x => o.push({ i: 'card', t: `${esc(x.name)}: בקשה לחזור לאפליקציה`, s: 'מחכה לאישור שלך', a: 'tab', k: 'crew' }));
   if (alb.broken()) o.push({ i: 'photo', t: 'האלבום נותק מגוגל', s: 'לחיצה אחת מחברת אותו שוב', a: 'albLink', k: '' });
+  if (!SM && alb.stuck()) o.push({ i: 'photo', t: alb.stuck() === 1 ? 'קובץ אחד לא עלה לאלבום' : `${alb.stuck()} קבצים לא עלו לאלבום`, s: 'לפרטים ולניסיון נוסף', a: 'tab', k: 'album' });
   if (a.pay.length) o.push({ i: 'money', t: `להעביר ${money(a.pay.reduce((s, x) => s + x.eur, 0))}`, s: a.pay.length === 1 ? 'אל ' + nm(a.pay[0].to) : a.pay.length + ' העברות', a: 'tab', k: 'money' });
   else if (net > 0) o.push({ i: 'money', t: `מגיע לך ${money(net)}`, s: 'לפירוט', a: 'tab', k: 'money', soft: 1 });
   L('ask').filter(x => x.by !== me() && !x.done && !mine('fill', x.id)).forEach(x => o.push({ i: 'card', t: esc(x.title), s: `פרטים לבקשת ${nm(x.by)}`, a: 'fill', k: x.id }));
@@ -255,6 +256,8 @@ let near = 0, over = 0, ending = 0; const fin = (c, f) => { if (!c.isConnected |
 root.addEventListener('timeupdate', e => { const c = player && player.current(); if (c && c.contains(e.target)) beat(c, e.target.currentTime, e.target.duration); }, true);
 for (const [n, v] of [['touchstart', true], ['touchend', false], ['touchcancel', false]]) root.addEventListener(n, () => { held0 = v; }, { passive: true });
 // תמונת שער שפג תוקפה נעלמת, והאיור שמתחתיה נשאר
+// הצורה האמיתית של תמונה שגוגל עוד לא מסרה עליה פרטים
+root.addEventListener('load', e => alb.seenAs(e.target), true);
 root.addEventListener('error', e => { if (e.target.dataset.th) return alb.missed(e.target); if (e.target.tagName === 'IMG') e.target.remove(); }, true);
 // הצעה אישית שהגיעה עכשיו: פס קצר מלמעלה, פעם אחת לכל הצעה. התראה כשהאפליקציה סגורה תגיע מהשרת
 let told = null; const banner = document.createElement('button'); banner.id = 'banner'; banner.hidden = true; document.body.append(banner);
@@ -524,7 +527,7 @@ async function enter() {
 }
 async function boot() {
   await connect(); crewRoom.setup({ render, face, money, book, me, people: mem });
-  alb.setup({ face, person, who, me, reacts, sayBind, sayForm, blank, react: k => A.react(k), render: () => render(true), draw: () => render(), main: () => screen === 'main' && !touring, album: () => tab === 'album', shows: () => screen === 'main' && /^(album|home|feed|bin)$/.test(tab), go: () => { if (tab !== 'album') A.tab('album'); },
+  alb.setup({ face, person, who, me, reacts, sayBind, sayForm, blank, react: k => A.react(k), render: () => render(true), draw: () => render(), main: () => screen === 'main' && !touring, album: () => tab === 'album', busy: () => touring, shows: () => screen === 'main' && /^(album|home|feed|bin)$/.test(tab), go: () => { if (tab !== 'album') A.tab('album'); },
     quiet: () => { music.stop(); if (player) player.stop(); }, reelOf: id => L('reel').find(r => r.vid === 'drive:' + id), newReel: x => EDIT.reel(null, x), toReel: k => { A.tab('feed'); F.feed = 'all'; render(true); A.full(k); },
     // סרטון שעלה דרך הפיד: נכנס לפיד רק אחרי שהגיע שלם. המזהה נקבע מראש, ולכן ניסיון חוזר לא מכפיל. בזמן הסיור מחכים, כי שמירה אז נשארת בנתוני הדוגמה
     arrive: async x => { if (!x.reel) return; while (store.staged()) await new Promise(r => setTimeout(r, 400)); await store.save({ id: x.reel.id, by: api.userId(), at: x.reel.at, type: 'reel', src: 'file', vid: 'drive:' + x.id, size: x.size, mime: x.mime, cat: x.reel.cat, note: x.reel.note }); } });
