@@ -19,7 +19,7 @@ import { $, esc, icon, toast, sheet, closeSheet, sheetOpen, confirmSheet, dropSh
 import * as snd from './sound.js';
 import { tour as walk, newsBeats, crew as extras } from './tour.js';
 import { travel, glide } from './travel.js';
-import { moving, flip, play, T, board, hop, tick, leave, pop, draw, burst } from './motion.js';
+import { moving, flip, play, calm, T, board, hop, tick, leave, pop, draw, burst } from './motion.js';
 import { watchUpdates, wasQuiet, version } from './update.js';
 import * as D from './gate.js';
 import * as crewRoom from './members.js';
@@ -126,7 +126,8 @@ const empty = t => `<p class="note">${t}</p>`;
 // ---------- מה מחכה לי ----------
 function todo() {
   const o = toMe().map(([g, f]) => ({ i: g.type, t: esc(g.title), s: `הצעה אישית מאת ${nm(f.by)}`, offer: f.id, a: 'item', k: g.id })), b = book(), a = M.advice(b.net, me()), net = b.net[me()] || 0;
-  if (!DEMO && !SM && push.state() === 'ask' && !(+kv.get('later') > Date.now())) o.push({ i: 'card', t: 'להפעיל התראות', s: 'כדי לדעת על הוצאה, הצבעה או הצעה גם כשהאפליקציה סגורה', a: 'pushAsk', k: '' });
+  // לא מופעלות? נשאר ראשון ברשימה עד שמפעילים. מי שכיבה בעצמו בהגדרות (off) לא מקבל תזכורת
+  if (!DEMO && !SM && /ask|denied/.test(push.state())) o.unshift({ i: 'bell', t: 'ההתראות כבויות', s: push.state() === 'ask' ? 'הוצאה, הצבעה או הצעה אישית לא יגיעו אליך לטלפון' : 'חסומות באייפון. ככה פותחים', btn: ['pushAsk', '', push.state() === 'ask' ? 'להפעיל' : 'לפתוח'], a: 'pushAsk', k: '', hot: 1 });
   if (!DEMO && !SM) crewRoom.newbies().forEach(x => o.push({ i: 'card', t: `הצטרפות חדשה: ${esc(x.name)}`, s: 'לוודא שזה לא חשבון כפול', a: 'tab', k: 'crew' }));
   if (!DEMO && !SM) crewRoom.asks().forEach(x => o.push({ i: 'card', t: `${esc(x.name)}: בקשה לחזור לאפליקציה`, s: 'מחכה לאישור שלך', a: 'tab', k: 'crew' }));
   if (alb.broken()) o.push({ i: 'photo', t: 'האלבום נותק מגוגל', s: 'לחיצה אחת מחברת אותו שוב', a: 'albLink', k: '' });
@@ -145,6 +146,28 @@ const act = () => [...L('song').map(x => [x, `שיר חדש, ${esc(x.title)}`, '
 const days = () => { const d = M.daysTo(START), n = 1 - d, [a, b] = d > 1 ? [ltr(d), 'ימים ליוון'] : d === 1 ? ['מחר', 'מפליגים'] : n < 9 ? [`יום ${ltr(n)}`, 'בים'] : ['היה חלום', '']; return `<p class="days"><b>${a}</b>${b ? `<span>${b}</span>` : ''}</p>`; };
 // התראות. מוצג רק מה שבאמת פועל בטלפון הזה
 const NT = [['me', 'מה שנוגע אליי', 'הצעה אישית, הצבעה, תגובה למה שהוספתי. מיד'], ['money', 'כסף', 'הוצאה או העברה שאני חלק ממנה. מיד'], ['new', 'דברים חדשים', 'שירים, סרטונים ורשימות. יחד, אחרי חצי שעה'], ['quiet', 'שקט בלילה', 'מ־23:00 עד 8:00 שום דבר לא מצלצל, והכל מגיע בבוקר']];
+// בקשת ההתראות: מיד אחרי הסיור הראשון, ואחר כך פעם ביום עד שמפעילים (דנדול, 24.12.2026: קריטי, לדחוף להפעיל)
+// קודם מסך שלנו ורק אחריו החלון של האייפון: מי שמסרב שם נחסם, ואפשר לפתוח רק מההגדרות
+const PEEK = [['הוצאה חדשה: דלק', 'חלקך 100 ₪'], ['הצעה אישית', 'פותחן יין. לקחת על עצמך?'], ['הצבעה מחכה לך', 'איפה עוגנים בלילה הראשון?']];
+const pushSteps = `<h2>ההתראות חסומות באייפון</h2><p class="mut">פותחים אותן פעם אחת, וזה נשאר.</p><ol class="stepsl"><li>פותחים את <b>הגדרות</b> של האייפון</li><li>נוגעים ב<b>עדכונים</b> (בחלק מהגרסאות: <b>התראות</b>)</li><li>בוחרים ברשימה את <b dir="ltr">Havuyacht</b></li><li>מדליקים את המתג הראשון וחוזרים לכאן</li></ol><button class="btn pri" data-n>הבנתי</button>`;
+function askPush(now) {
+  const later = () => kv.set('later', Date.now() + 72e6);
+  sheet(push.state() === 'denied' ? pushSteps : `<div class="peek" aria-hidden="true">${PEEK.map(([a, b]) => `<div><img src="icons/icon-180.png" alt=""><span><b>${a}</b><small>${b}</small></span></div>`).join('')}</div>
+    <h2>${now ? 'נשאר דבר אחד: להפעיל התראות' : 'ההתראות עוד כבויות'}</h2><p class="mut">כשמישהו רושם הוצאה, פותח הצבעה או מציע לך משהו, זה מגיע ישר לטלפון. בלי התראות זה יתגלה רק בכניסה הבאה. שירים וסרטונים מגיעים יחד, ובלילה שקט.</p>
+    <button class="btn pri" data-y>להפעיל התראות</button><p class="hint" role="status">עכשיו ייפתח חלון של האייפון. מאשרים, וזהו.</p><button class="tskip" data-n>אחר כך</button>`, p => {
+    p.classList.add('pushy'); if (!calm()) p.querySelectorAll('.peek>div').forEach((e, i) => play(e, [{ opacity: 0, transform: 'translateY(-26px) scale(.94)' }, { opacity: 1, transform: 'none' }], { ms: 420, ease: 'spring', delay: 350 + i * 420, fill: 'backwards' }));
+    p.onclick = async e => {
+      if (e.target.closest('[data-n]')) return closeSheet(); const b = e.target.closest('[data-y]'); if (!b || b.disabled) return;
+      const w = push.on(true), h = $('.hint', p); b.disabled = true; b.textContent = 'רגע...'; let yes = false;   // הקריאה לפני כל המתנה, אחרת האייפון לא מציג את החלון
+      try { yes = await w; } catch (x) { h.textContent = x.message + '. אפשר לנסות שוב.'; h.classList.add('err'); }
+      if (!p.isConnected) return render(true);
+      if (yes) p.innerHTML = `<div class="okb">${icon('check')}</div><h2>ההתראות פועלות</h2><p class="mut">התראת ניסיון בדרך לטלפון. בהגדרות אפשר לבחור על מה לקבל.</p><button class="btn pri" data-n>להיכנס לאפליקציה</button>`;
+      else if (push.state() === 'denied') p.innerHTML = pushSteps; else { b.disabled = false; b.textContent = 'להפעיל התראות'; }
+    };
+  }, () => { if (/ask|denied/.test(push.state())) later(); render(true); });
+}
+// now: מיד אחרי הסיור. אחרת לכל היותר פעם ביום, ולא כשנכנסו מהתראה או באמצע משהו
+const nudge = now => { if (DEMO || screen !== 'main' || touring || sheetOpen() || push.wanted || push.given() || !/ask|denied/.test(push.state()) || !now && +kv.get('later') > Date.now()) return; askPush(now); };
 function notesBox() {
   const t = push.state(), say = x => `<h2>התראות</h2><p class="mut" data-a="note">${x}</p>`; if (t === 'demo') return say('בדגם אין התראות. באפליקציה האמיתית מפעילים אותן כאן.'); if (t === 'symbol') return say('ההתראות פועלות רק כשנכנסים מהסמל במסך הבית.'); if (t === 'none') return say('הטלפון הזה לא תומך בהתראות. באייפון צריך מערכת 16.4 ומעלה.');
   if (t === 'denied') return say('ההתראות חסומות באייפון. פותחים את ההגדרות של האייפון, התראות, Havuyacht, ומאשרים.'); if (t !== 'on') return `<h2>התראות</h2><button class="btn pri" data-a="pushOn" data-k="">להפעיל התראות</button>`;
@@ -163,7 +186,7 @@ const V = {
   home() {
     const t = todo();
     return `<section class="hero" id="hero"></section>
-    <section class="sheetish">${state()}<div id="now"><h2>מה מחכה לך</h2>${t.length ? `<ul class="rows">${t.map(x => `<li class="it ${x.offer ? 'ofr' : ''}"><button class="bodyb" data-a="${x.a}" data-k="${x.k}"><b>${x.t}</b><small>${x.s}</small></button>${x.offer ? `<span class="yn"><button class="btn pri sm" data-a="offerYes" data-k="${x.offer}">עליי</button><button class="btn sm" data-a="offerNo" data-k="${x.offer}">לא הפעם</button></span>` : x.btn ? `<button class="btn pri sm" data-a="${x.btn[0]}" data-k="${x.btn[1]}">${x.btn[2]}</button>` : `<span class="lead">${ic(x.i)}</span>`}</li>`).join('')}</ul>` : '<p class="calm">הכל סגור. אין משהו שמחכה לך.</p>'}</div>
+    <section class="sheetish">${state()}<div id="now"><h2>מה מחכה לך</h2>${t.length ? `<ul class="rows">${t.map(x => `<li class="it ${x.offer ? 'ofr' : ''} ${x.hot ? 'hotn' : ''}"><button class="bodyb" data-a="${x.a}" data-k="${x.k}"><b>${x.t}</b><small>${x.s}</small></button>${x.offer ? `<span class="yn"><button class="btn pri sm" data-a="offerYes" data-k="${x.offer}">עליי</button><button class="btn sm" data-a="offerNo" data-k="${x.offer}">לא הפעם</button></span>` : x.btn ? `<button class="btn pri sm" data-a="${x.btn[0]}" data-k="${x.btn[1]}">${x.btn[2]}</button>` : `<span class="lead">${ic(x.i)}</span>`}</li>`).join('')}</ul>` : '<p class="calm">הכל סגור. אין משהו שמחכה לך.</p>'}</div>
     <div class="quad">${[['polls', 'הצבעות'], ['album', 'אלבום'], ...(ASK && !SM ? [['docs', 'פרטים']] : [])].map(([k, n]) => `<button data-a="tab" data-k="${k}">${MINI[k]}<span>${n}</span></button>`).join('')}</div>
     ${act().length ? '<h2>מה קרה</h2>' : ''}<ul class="log">${act().map(([x, s, k]) => `<li><button data-a="tab" data-k="${k}">${face(person(x.by).look, 36)}<span><b>${esc(person(x.by).name)}:</b> ${s}<small>${ago(x.at)}</small></span></button></li>`).join('')}</ul></section>`;
   },
@@ -494,7 +517,7 @@ const A = {
   async pushOn() { try { await push.on(); } catch (e) { toast(e.message); } render(true); },
   async pushOff() { if (await confirmSheet('לכבות את ההתראות?', 'רק בטלפון הזה. אפשר להפעיל שוב מתי שרוצים.', 'לכבות')) { await push.off().catch(() => {}); render(true); } },
   async pushTest() { try { await push.test(); toast('נשלחה. אפשר לנעול את הטלפון ולחכות רגע'); } catch (e) { toast(e.message); } },
-  pushAsk() { sheet(`<h2>להפעיל התראות?</h2><p class="mut">הוצאה שאת או אתה חלק ממנה, הצבעה, הצעה אישית או תגובה. שירים וסרטונים מגיעים יחד, ובלילה שקט. אפשר לשנות בהגדרות.</p><button class="btn pri" data-y>להפעיל</button><button class="btn" data-n>לא עכשיו</button>`.replace('שאת או אתה חלק ממנה', 'שנוגעת אליך'), p => { p.onclick = async e => { if (e.target.closest('[data-y]')) { const w = push.on(); w.catch(x => toast(x.message)).finally(() => render(true)); await closeSheet(); } else if (e.target.closest('[data-n]')) { kv.set('later', Date.now() + 5 * 864e5); await closeSheet(); render(true); } }; }); },
+  pushAsk() { askPush(); },
   retryFailed: () => store.retryFailed(), async undel(k) { await store.restore(k); toast('שוחזר'); },
   safe() { safe.open(); }, async backup() { if (await saveFile(`havuyacht-${new Date().toISOString().slice(0, 10)}.json`, await store.backup())) toast('קובץ הגיבוי מוכן'); }, async restoreFile() { const f = await pickFile(); if (!f) return; try { const r = await store.restoreBackup(store.readBackup(await f.text())); toast(`נוספו ${r.added}. ${r.kept} כבר היו כאן`); } catch (e) { toast(e.message); } }
 };
@@ -518,9 +541,9 @@ async function enter() {
   // לא מציירים כלום עד שיש חבורה. יש עותק במכשיר: מחכים לשרת לכל היותר 900 אלפיות, ומי שחדש ינחת אחר כך
   err = ''; const quiet = wasQuiet(); if (!DEMO) await store.own(me()); await store.loadLocal(); alb.enter(); const net = store.sync(); await (api.members.length && L('me').length ? Promise.race([net, new Promise(r => setTimeout(r, 900))]) : net); if (!api.hasSession()) return;
   screen = 'main'; shown = ''; render(true);
-  if (first || !L('me').some(x => x.by === me())) { first = false; look(() => { render(true); if (!kv.get('tour')) tour(); }); }
-  else { if (!quiet) await intro(root, hero, waters); if (kv.get('news') === null) kv.set('news', NEWS[0].v);   /* חזרה מטלפון אחר: אין כאן מה להשלים */ const seen = +kv.get('news') || 0, l = NEWS.filter(n => n.v > seen); if (l.length) { kv.set('news', NEWS[0].v); whatsNew(l).then(() => { if (!DEMO) openWanted(); }); } }
-  if (!DEMO) { push.keep(); openWanted(); }
+  if (first || !L('me').some(x => x.by === me())) { first = false; look(() => { render(true); if (!kv.get('tour')) tour().then(() => nudge(true)); else nudge(true); }); }
+  else { if (!quiet) await intro(root, hero, waters); if (kv.get('news') === null) kv.set('news', NEWS[0].v);   /* חזרה מטלפון אחר: אין כאן מה להשלים */ const seen = +kv.get('news') || 0, l = NEWS.filter(n => n.v > seen); if (l.length) { kv.set('news', NEWS[0].v); whatsNew(l).then(() => { if (!DEMO) { openWanted(); nudge(); } }); } else nudge(); }
+  if (!DEMO) { const g = push.given(); push.keep().then(() => { if (g) render(); }); openWanted(); }
 }
 async function boot() {
   await connect(); crewRoom.setup({ render, face, money, book, me, people: mem });
@@ -533,6 +556,8 @@ async function boot() {
   if (api.hasSession()) await enter(); else { screen = 'join'; render(true); } ver = await version();
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && screen === 'main') store.sync(); });
+// חזרו מהגדרות האייפון אחרי שאישרו שם
+document.addEventListener('visibilitychange', () => { if (DEMO || document.hidden || screen !== 'main' || !push.given()) return; push.keep().then(async () => { if (push.state() !== 'on') return; if ($('.pushy')) await closeSheet(); toast('ההתראות פועלות'); render(); }); });
 setInterval(() => { if (!DEMO && !document.hidden && screen === 'main' && S.online) store.sync(); }, 20000);
 addEventListener('online', () => store.sync()); addEventListener('offline', () => { S.online = false; if (screen === 'main') render(); });
 spot.watch(); safe.watch(() => { if (screen === 'main' && tab === 'sys' && !sheetOpen()) render(true); }); if (!DEMO || !window.__one) watchUpdates(() => busy() || touring || alb.fragile()); boot();

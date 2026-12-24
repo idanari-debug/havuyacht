@@ -27,6 +27,7 @@ try:
         b=C.launch(p);er=[]
         def phone(url,icon=True,ua=UA):
             c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True,user_agent=ua,service_workers='block',locale='he-IL',timezone_id='Asia/Jerusalem',permissions=['clipboard-read','clipboard-write'],reduced_motion='reduce')
+            c.add_init_script("try{localStorage.setItem('havuyacht-live.later','9999999999999')}catch(e){}")   # בקשת ההתראות נבדקת ב־test_notes.py
             if icon:c.add_init_script("Object.defineProperty(navigator,'standalone',{value:true})")
             c.route('**/rest/v1/rpc/**',rpc);c.route('**/functions/v1/**',lambda r:r.fulfill(content_type='application/json',headers=H,body='{}'));c.route('**/wa.me/**',lambda r:r.fulfill(body='wa'))
             g=c.new_page();g.on('pageerror',lambda e:er.append(str(e)));g.goto(url);g.wait_for_timeout(900);return g
@@ -41,6 +42,7 @@ try:
         def board(g):
             g.click('#sv');g.wait_for_timeout(1800)
             if g.get_by_text('דילוג').count():g.get_by_text('דילוג').click();g.wait_for_timeout(500)
+            if g.locator('.pushy').count():g.click('.pushy [data-n]');g.wait_for_timeout(600)
         def sync(g):g.evaluate("document.dispatchEvent(new Event('visibilitychange'))");g.wait_for_timeout(1300)
         members=lambda w='':int(sql('select count(*) from havuyacht.members '+w))
         L=u+'?live#i='+CODE

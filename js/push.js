@@ -14,14 +14,16 @@ async function subscribe() {
   if (!s) { let j; try { j = await (await fetch(`${CONFIG.url}/functions/v1/${CONFIG.table}-push`, { method: 'POST', headers: { apikey: CONFIG.key, 'Content-Type': 'application/json' }, body: '{"a":"key"}' })).json(); } catch (e) { throw new Error('אין חיבור לרשת'); } if (!j.pub) throw new Error('ההתראות עוד לא זמינות'); s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw(j.pub) }); }
   const x = s.toJSON(); await api.manage('push_on', { endpoint: x.endpoint, p256dh: x.keys.p256dh.replace(/=+$/, ''), auth: x.keys.auth.replace(/=+$/, '') }); set(api.userId());
 }
-export async function on() {   // חייב להתחיל ישר מהלחיצה, אחרת האייפון לא מציג את הבקשה
-  const p = await Notification.requestPermission(); if (p !== 'granted') { toast(p === 'denied' ? 'ההתראות נחסמו בהגדרות האייפון' : 'לא הופעל'); return false; }
-  await subscribe(); await api.manage('push_test', {}); toast('הופעל. התראת ניסיון בדרך'); return true;
+export async function on(hush) {   // חייב להתחיל ישר מהלחיצה, אחרת האייפון לא מציג את הבקשה
+  const p = await Notification.requestPermission(); if (p !== 'granted') { if (!hush) toast(p === 'denied' ? 'ההתראות נחסמו בהגדרות האייפון' : 'לא הופעל'); return false; }
+  await subscribe(); await api.manage('push_test', {}).catch(() => {}); if (!hush) toast('הופעל. התראת ניסיון בדרך'); return true;
 }
 export async function off() { try { const s = await (await reg()).pushManager.getSubscription(); if (s) { await api.manage('push_off', { endpoint: s.endpoint }).catch(() => {}); await s.unsubscribe(); } } finally { set('0'); } }
 export const test = () => api.manage('push_test', {});
 // בכל פתיחה: הטלפון עדיין רשום, ורשום על מי שמחובר עכשיו
-export async function keep() { if (state() === 'on') try { await subscribe(); } catch (e) { console.warn('push', e.message); } }
+// אושר בהגדרות האייפון, אבל הטלפון עוד לא נרשם (get ריק): משלימים לבד, בלי לשאול שוב
+export const given = () => state() === 'ask' && Notification.permission === 'granted';
+export async function keep() { if (state() === 'on' || given()) try { await subscribe(); } catch (e) { console.warn('push', e.message); } }
 // הטלפון נותק מהחשבון: לא ממשיכים לקבל עליו כלום
 export async function drop() { if (!can || !get()) return; try { const s = await (await reg()).pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch (e) {} set(null); }
 // לחיצה על התראה: מהכתובת כשהאפליקציה היתה סגורה, או הודעה כשהיתה פתוחה
