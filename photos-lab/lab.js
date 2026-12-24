@@ -24,31 +24,45 @@ const kindOf = m => m.startsWith('video') ? 'up-vid' : 'up-img';
 const online = t => { $('net').textContent = t || ''; show('net', !!t); };
 async function awake(on) { try { if (on && !lock && document.visibilityState === 'visible') { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => { lock = null; }; } else if (!on && lock) { await lock.release(); lock = null; } } catch (e) {} }
 const timed = async (u, o, ms) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { return await fetch(u, { ...o, signal: c.signal }); } finally { clearTimeout(t); } };
+// ספארי נתקע כששולחים ישירות חלק מקובץ ששמור בטלפון, ולכן קוראים כל חלק לזיכרון לפני השליחה
+const late = (p, ms) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('late')), ms); })]).finally(() => clearTimeout(t)); };
+async function piece(x, a, b) {
+  for (let i = 0; i < 3; i++) { try { const src = i ? (await tx('q', 'readonly', s => s.get(x.cid))).blob : x.blob, buf = await late(src.slice(a, b).arrayBuffer(), 15000); if (buf.byteLength === b - a) return new Blob([buf]); } catch (e) {} await wait(400); }
+  throw Object.assign(new Error('הטלפון לא הצליח לקרוא שוב את הקובץ. להוריד מהרשימה ולבחור אותו מחדש'), { kind: 'read' });
+}
+// שליחה עם התקדמות חיה. אם שום דבר לא זז 25 שניות, עוצרים ומנסים שוב
+const put = (url, range, part, tick) => new Promise((ok, no) => {
+  const q = new XMLHttpRequest(); let t; const alive = () => { clearTimeout(t); t = setTimeout(() => q.abort(), 25000); };
+  q.open('PUT', url); q.setRequestHeader('Content-Range', range); q.upload.onprogress = e => { alive(); tick(e.loaded); };
+  q.onload = () => { clearTimeout(t); ok({ status: q.status, ok: q.status >= 200 && q.status < 300, range: q.getResponseHeader('range') || '' }); };
+  q.onerror = q.onabort = () => { clearTimeout(t); no(new Off()); }; alive(); q.send(part);
+});
 // שולח חלק אחד. מחזיר כמה כבר הגיע, או null אם הכתובת פגה
-async function send(x, blob, at) {
-  const end = Math.min(x.size, at + (via ? Math.min(chunk, STEP * 16) : chunk)), part = blob.slice(at, end), t0 = Date.now(); let next;
+async function send(x, at) {
+  const end = Math.min(x.size, at + (via ? Math.min(chunk, STEP * 16) : chunk)), part = await piece(x, at, end), t0 = Date.now(); let next;
   if (via) { let r, j; try { r = await timed(FN, { method: 'PUT', headers: { apikey: CONFIG.key, 'x-t': api.token(), 'x-id': x.id, 'x-range': `${at}-${end - 1}` }, body: part }, 120000); j = await r.json(); } catch (e) { throw new Off(); } if (j.error) throw Object.assign(new Error(j.error), { kind: j.kind }); next = j.at; }
-  else { let r; try { r = await timed(x.url, { method: 'PUT', headers: { 'Content-Range': `bytes ${at}-${end - 1}/${x.size}` }, body: part }, 120000); } catch (e) { throw new Off(); }
-    if (r.ok) next = x.size; else if (r.status === 308) { const m = /-(\d+)$/.exec(r.headers.get('range') || ''); next = m ? +m[1] + 1 : (await call('at', { id: x.id })).at; } else if (r.status === 404 || r.status === 410) next = null; else throw new Off(); }
+  else { const r = await put(x.url, `bytes ${at}-${end - 1}/${x.size}`, part, n => bar(x, at + n));
+    if (r.ok) next = x.size; else if (r.status === 308) { const m = /-(\d+)$/.exec(r.range); next = m ? +m[1] + 1 : (await call('at', { id: x.id })).at; } else if (r.status === 404 || r.status === 410) next = null; else throw new Off(); }
   if (Date.now() - t0 < 4000 && end - at >= chunk) chunk = Math.min(MAX, chunk * 2); return next;
 }
 async function one(x) {
-  let bad = 0, blob = x.blob; if (x.started) x.cut = true; x.started = 1; await keep(x);
+  let bad = 0; if (x.started) x.cut = true; x.started = 1; await keep(x);
   let o = await call('open', { cid: x.cid, name: x.name, mime: x.mime, size: x.size, day: x.day }); if (o.gone) return forget(x.cid);
-  if (x.cut && o.at > 0) note('cut', true, 'המשיכה מ־' + mb(o.at));
+  const from = x.cut && o.at > 0 ? o.at : 0; let moved = false;
   x.id = o.id; x.url = o.url; let at = o.at || 0;
   while (!o.done) {
     bar(x, at); let n;
-    if (at < x.size) { try { n = await send(x, blob, at); } catch (e) { if (!(e instanceof Off)) throw e; chunk = Math.max(STEP, Math.floor(chunk / 2 / STEP) * STEP); n = undefined; } } else n = at;
+    if (at < x.size) { try { n = await send(x, at); } catch (e) { if (!(e instanceof Off)) throw e; chunk = Math.max(STEP, Math.floor(chunk / 2 / STEP) * STEP); n = undefined; } } else n = at;
     if (n === undefined) {   // לא הגיעה תשובה. שואלים את השרת כמה עבר. אם השרת עונה וגוגל לא, עוברים לדרך העוקפת
       const s = await call('at', { id: x.id }); if (s.done) break; if (s.at === null) n = null; else { if (s.at > at) bad = 0; else if (++bad >= 2) { if (via) throw new Off(); via = true; bad = 0; } at = s.at; continue; } }
     if (n === null) { o = await call('open', { cid: x.cid, name: x.name, mime: x.mime, size: x.size, day: x.day }); x.url = o.url; at = o.at || 0; if (++bad > 3) throw new Off(); continue; }
-    if (n > at) bad = 0; else if (n < x.size && ++bad > 4) throw new Off(); at = n;
+    if (n > at) { bad = 0; if (from && !moved) { moved = true; note('cut', true, `חזרה לזוז מ־${mb(from)}, עוד לא הסתיימה`); } } else if (n < x.size && ++bad > 4) throw new Off(); at = n;
     if (at >= x.size) { const d = await call('done', { id: x.id }); if (d.done) break; if (++bad > 4) throw new Off(); await wait(1500); at = d.at === null || d.at === undefined ? 0 : d.at; if (at >= x.size) at = x.size; }
   }
+  if (from) note('cut', true, `המשיכה מ־${mb(from)} והסתיימה`);
   await forget(x.cid); note(kindOf(x.mime), true, `${x.mime}, ${mb(x.size)}`); note('how', true, via ? 'דרך השרת, כי הדרך הישירה נחסמה' : 'ישר מהטלפון לגוגל');
 }
-function bar(x, at) { live[x.cid] = at; const i = document.querySelector(`[data-c="${x.cid}"] i`); if (i) i.style.width = Math.round(at / x.size * 100) + '%'; }
+function bar(x, at) { live[x.cid] = at = Math.min(at, x.size); const d = document.querySelector(`[data-c="${x.cid}"]`); if (d) { d.querySelector('i').style.width = Math.round(at / x.size * 100) + '%'; d.querySelector('small').textContent = `${mb(at)} מתוך ${mb(x.size)}`; } }
 // שלושה קבצים במקביל, ומתוכם סרטון אחד לכל היותר, כדי שתמונות לא יחכו לו
 const on = new Set(), nap = ms => Promise.race([wait(ms), new Promise(r => addEventListener('online', r, { once: true }))]); let lanes = 0, total = 0, went = 0;
 const isVid = x => x.mime.startsWith('video');
@@ -69,7 +83,7 @@ async function run() {
 const day = f => { const d = new Date(f.lastModified || Date.now()), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 const uuid = () => crypto.randomUUID();
 async function add(files) { say(''); try { await navigator.storage?.persist?.(); } catch (e) {} let n = Date.now(); for (const f of files) { const mime = f.type || (/\.mov$/i.test(f.name) ? 'video/quicktime' : /\.mp4$/i.test(f.name) ? 'video/mp4' : 'image/jpeg'); try { await keep({ cid: uuid(), n: n++, blob: f, name: f.name, mime, size: f.size, day: day(f) }); total += lanes ? 1 : 0; } catch (e) { say('אין מספיק מקום פנוי בטלפון לשמור את ' + f.name); } } run(); }
-async function drawQ() { const a = (await queue()).sort((a, b) => a.n - b.n); show('s-q', a.length > 0); const go = a.filter(x => !x.stop).length, l = a.filter(x => x.stop || on.has(x.cid)); if (!l.length) l.push(...a.slice(0, 1)); $('q-n').textContent = go && total > 1 ? `עלו ${Math.max(0, total - go)} מתוך ${total}` : ''; $('q').replaceChildren(...l.map(x => { const d = document.createElement('div'); d.className = 'it'; d.dataset.c = x.cid; d.innerHTML = '<div class="nm"></div><div class="bar"><i></i></div><small class="mut"></small>'; d.firstChild.textContent = x.name; d.querySelector('i').style.width = Math.round((live[x.cid] || 0) / x.size * 100) + '%'; d.querySelector('small').textContent = x.stop || `ממתין, ${mb(x.size)}`; if (x.stop) { const r = document.createElement('div'); r.className = 'row'; r.append(btn('לנסות שוב', async () => { delete x.stop; await keep(x); say(''); run(); }), btn('להוריד מהרשימה', async () => { await forget(x.cid); if (x.id) call('del', { id: x.id }).catch(() => {}); drawQ(); })); d.append(r); } return d; })); }
+async function drawQ() { const a = (await queue()).sort((a, b) => a.n - b.n); show('s-q', a.length > 0); const go = a.filter(x => !x.stop).length, l = a.filter(x => x.stop || on.has(x.cid)); if (!l.length) l.push(...a.slice(0, 1)); $('q-n').textContent = go && total > 1 ? `עלו ${Math.max(0, total - go)} מתוך ${total}` : ''; $('q').replaceChildren(...l.map(x => { const d = document.createElement('div'); d.className = 'it'; d.dataset.c = x.cid; d.innerHTML = '<div class="nm"></div><div class="bar"><i></i></div><small class="mut"></small>'; d.firstChild.textContent = x.name; d.querySelector('i').style.width = Math.round((live[x.cid] || 0) / x.size * 100) + '%'; d.querySelector('small').textContent = x.stop || (live[x.cid] ? `${mb(live[x.cid])} מתוך ${mb(x.size)}` : `ממתין, ${mb(x.size)}`); if (x.stop) { const r = document.createElement('div'); r.className = 'row'; r.append(btn('לנסות שוב', async () => { delete x.stop; await keep(x); say(''); run(); }), btn('להוריד מהרשימה', async () => { await forget(x.cid); if (x.id) call('del', { id: x.id }).catch(() => {}); drawQ(); })); d.append(r); } return d; })); }
 // ---------- צפייה ----------
 let view = null;
 let getting = null; const pass = () => view && view.until > Date.now() + 300000 ? Promise.resolve(view.view) : getting ||= renew().finally(() => { getting = null; });
