@@ -4,6 +4,7 @@ import { api } from './api.js';
 import * as C from './crypto.js';
 import { CONFIG } from './config.js';
 import * as db from './db.js';
+import { clean } from './clean.js';
 const vault = CONFIG.level === 'vault';
 let key = null, seq = Date.now();
 export const S = { docs: new Map(), online: navigator.onLine, pending: 0, failed: 0, lastSync: null, warning: null, loaded: false };
@@ -12,7 +13,7 @@ const emit = () => subs.forEach(f => { try { f(); } catch (e) { console.error(e)
 export const uid = () => crypto.randomUUID();
 export const ready = () => !vault || !!key;
 const seal = async d => vault ? C.encJSON(key, d) : d;
-const openRow = async (r, k = key) => ({ id: r.id, data: vault ? await C.decJSON(k, r.body) : r.body, updated_at: r.updated_at, deleted_at: r.deleted_at || null });
+const openRow = async (r, k = key) => ({ id: r.id, data: clean(vault ? await C.decJSON(k, r.body) : r.body), updated_at: r.updated_at, deleted_at: r.deleted_at || null });
 
 // ---------- כספת (רק ברמה vault) ----------
 export async function vaultRow() { try { const r = await api.getKeys(); if (r) await db.kv.set('keys', r); return r; } catch (e) { if (e.status === 401) throw e; const c = await db.kv.get('keys'); if (c) return c; throw e; } }
@@ -92,7 +93,7 @@ export const trash = () => [...S.docs.values()].filter(d => d.deleted_at).sort((
 async function write(items) {
   items.forEach(i => touched.add(i.id));
   const at = new Date().toISOString(), rows = [];
-  for (const { id, data, deleted_at = null } of items) { const d = { ...data }; delete d.id; delete d.deleted_at; rows.push({ id, body: await seal(d), updated_at: at, deleted_at }); S.docs.set(id, { id, data: d, updated_at: at, deleted_at }); }
+  for (const { id, data, deleted_at = null } of items) { const d = clean(data); rows.push({ id, body: await seal(d), updated_at: at, deleted_at }); S.docs.set(id, { id, data: d, updated_at: at, deleted_at }); }
   await db.putLocal(rows, rows.map(row => ({ id: row.id, row, seq: ++seq }))); await count(); emit();
   flush().then(emit, emit);
 }

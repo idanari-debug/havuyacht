@@ -24,6 +24,7 @@ try:
     sv,u=C.serve('.');A={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'}
     def rpc(r):
         if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=A)
+        if '_backup' in r.request.url:return r.fulfill(status=404,headers=A,body='{}')
         b=json.loads(r.request.post_data);r.fulfill(content_type='application/json',headers=A,body=sql("set role anon;select public.havuyacht_call(:'a',nullif(:'t',''),:'b'::jsonb);",a=b['a'],b=json.dumps(b['b']),t=b.get('t') or ''))
     def fn(r):
         if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=A)

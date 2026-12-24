@@ -55,8 +55,8 @@ export function sortable(box, done) {
   });
 }
 // שמירת קובץ. באייפון חלון השיתוף הוא הדרך הבטוחה להגיע ל"קבצים"
-export async function saveFile(name, text) {
-  const f = new File([text], name, { type: 'application/json' });
+export async function saveFile(name, text, type = 'application/json') {
+  const f = new File([text], name, { type });
   if (/iPhone|iPad/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e.name === 'AbortError') return false; } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
 }

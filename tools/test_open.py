@@ -10,6 +10,7 @@ H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'}
 ppl=[{'id':'u1','name':'אלון'},{'id':'u2','name':'בר'}];docs=[{'id':'d1','body':{'type':'me','by':'u1'},'updated_at':'1','deleted_at':None}];
 def rpc(r):
     if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=H)
+    if '_backup' in r.request.url:return r.fulfill(status=404,headers=H,body='{}')
     a=json.loads(r.request.post_data)['a'];b={'list':{'members':ppl,'docs':docs},'me':{'name':'אלון'}}.get(a,{})
     r.fulfill(content_type='application/json',headers=H,body=json.dumps(b))
 def fake(mode):   # quiet: הקול נדלק בלי הודעה, והסוף בלי הודעה · block: האייפון עוצר, ורק נגיעה בנגן עצמו מפעילה

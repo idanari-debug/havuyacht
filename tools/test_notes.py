@@ -20,6 +20,7 @@ try:
     sql("create role anon nologin;create role authenticated nologin;create role service_role nologin;grant usage on schema public to anon;");[sql(open(f'supabase/{f}.sql').read()) for f in('group','spotify','push')];sql(f"insert into havuyacht.groups(code_hash) values(encode(sha256('{CODE}'),'hex'))");sv,u=C.serve('.')
     def rpc(r):
         q=r.request
+        if '_backup' in q.url and q.method!='OPTIONS':return r.fulfill(status=404,headers={'Access-Control-Allow-Origin':'*'},body='{}')   # הגיבוי נבדק ב־test_safe.py
         if q.method=='OPTIONS':return r.fulfill(status=204,headers=H)
         b=json.loads(q.post_data);r.fulfill(content_type='application/json',headers=H,body=sql("set role anon;select public.havuyacht_call(:'a',nullif(:'t',''),:'b'::jsonb);",a=b['a'],b=json.dumps(b['b']),t=b.get('t') or ''))
     with sync_playwright() as p:

@@ -8,13 +8,15 @@ from check_app import serve, launch
 from playwright.sync_api import sync_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); src = sys.argv[1]; res = []
 def ok(name, cond, more=''): res.append(bool(cond)); print('✓' if cond else '✗', name, more if not cond else '')
+# באפליקציה המזהה והמצב נבחרים לפי הכתובת (live ? א : ב). כאן קובעים אותם ביד, ולכן לוקחים את ברירת המחדל
+plain = lambda s: re.sub(r"(id|mode): live \? '[^']*' : ('[^']*')", r'\1: \2', s)
 def copy(**kw):
     d = tempfile.mkdtemp(); shutil.copytree(src, d, dirs_exist_ok=True, ignore=shutil.ignore_patterns('.git', 'tools'))
     for f in ('app', 'api-demo'): shutil.copy(HERE + f'/core_{f}.js', d + f'/js/{f}.js')
-    p = d + '/js/config.js'; s = open(p).read()
+    p = d + '/js/config.js'; s = plain(open(p).read())
     for k, v in kw.items(): s = re.sub(rf"{k}: ('[^']*'|\d+)", f"{k}: {json.dumps(v)}", s, count=1)
     open(p, 'w').write(s); i = d + '/index.html'; h = open(i).read(); open(i, 'w').write(re.sub(r"connect-src 'self'[^;]*", "connect-src 'self' https://mock.test", h)); return d
-CFG = open(src + '/js/config.js').read(); ID = re.search(r"id: '(\w+)'", CFG)[1]; TB = re.search(r"table: '(\w+)'", CFG)[1]; LEVEL = re.search(r"level: '(\w+)'", CFG)[1]
+CFG = plain(open(src + '/js/config.js').read()); ID = re.search(r"id: '(\w+)'", CFG)[1]; TB = re.search(r"table: '(\w+)'", CFG)[1]; LEVEL = re.search(r"level: '(\w+)'", CFG)[1]
 def ctx(b, **k): return b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, locale='he-IL', **k)
 def demo_in(g):
     g.wait_for_selector('form')
@@ -41,7 +43,8 @@ with sync_playwright() as p:
     ok('גרירה משנה סדר ונשמרת', g.locator('.it b').nth(2).inner_text() == t0 and J('await store.sync();return L().sort((a,b)=>a.order-b.order)[2].title') == t0)
     ok('בלי שגיאות דפדפן', not errs, errs[:3])
     # ---------- עדכון גרסה ומטמון ----------
-    g.goto(url); g.wait_for_timeout(1500); g.evaluate("caches.open('other-v3').then(c=>c.put('/x',new Response('1')))"); sw = d + '/sw.js'; t = open(sw).read(); m = re.search(r"-v(\d+)'", t); new = int(m[1]) + 1; open(sw, 'w').write(t.replace(m[0], f"-v{new}'")); open(d + '/css/theme.css', 'a').write('\n:root{--probe:7}')
+    # רענון באמצע שימוש קורה רק אחרי 25 שניות. לפני כן הקבצים כבר הגיעו חדשים מהרשת (js/update.js)
+    g.goto(url); g.wait_for_timeout(26000); g.evaluate("caches.open('other-v3').then(c=>c.put('/x',new Response('1')))"); sw = d + '/sw.js'; t = open(sw).read(); m = re.search(r"-v(\d+)'", t); new = int(m[1]) + 1; open(sw, 'w').write(t.replace(m[0], f"-v{new}'")); open(d + '/css/theme.css', 'a').write('\n:root{--probe:7}')
     g.evaluate('window.__old=1;navigator.serviceWorker.getRegistration().then(r=>r.update())')
     up = False   # לא wait_for_function: מדיניות האבטחה של הדף חוסמת אותו
     for _ in range(30):

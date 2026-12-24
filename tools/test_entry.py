@@ -18,6 +18,7 @@ try:
     sv,u=C.serve('.')
     def rpc(r):
         q=r.request
+        if '_backup' in q.url and q.method!='OPTIONS':return r.fulfill(status=404,headers={'Access-Control-Allow-Origin':'*'},body='{}')   # הגיבוי נבדק ב־test_safe.py
         if q.method=='OPTIONS':return r.fulfill(status=204,headers=H)
         b=json.loads(q.post_data);res=sql("set role anon;select public.havuyacht_call(:'a',nullif(:'t',''),:'b'::jsonb);",a=b['a'],b=json.dumps(b['b']),t=b.get('t') or '')
         if b['a'] in lose:lose.discard(b['a']);return r.abort()   # השרת ביצע, והתשובה אבדה בדרך
