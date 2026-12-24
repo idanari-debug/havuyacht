@@ -9,7 +9,12 @@ const vault = CONFIG.level === 'vault';
 let key = null, seq = Date.now();
 export const S = { docs: new Map(), online: navigator.onLine, pending: 0, failed: 0, lastSync: null, warning: null, loaded: false };
 const subs = new Set(); export const onChange = f => subs.add(f);
-const emit = () => subs.forEach(f => { try { f(); } catch (e) { console.error(e); } });
+// הסיור: האפליקציה האמיתית על נתוני דוגמה. כל עוד הוא פתוח, קריאה ושמירה נוגעות רק בעותק הזה, ואף מנגנון אחר (שרת, ספוטיפיי, גיבוי) לא שומע עליו
+let show = null, drawn = null; const fake = new Set();
+export const stage = (docs, draw) => { show = docs || null; drawn = draw || null; if (show) for (const id of show.keys()) fake.add(id); else emit(); };
+export const staged = () => !!show;
+const D = () => show || S.docs;
+const emit = () => show ? drawn() : subs.forEach(f => { try { f(); } catch (e) { console.error(e); } });
 export const uid = () => crypto.randomUUID();
 export const ready = () => !vault || !!key;
 const seal = async d => vault ? C.encJSON(key, d) : d;
@@ -87,20 +92,23 @@ const strip = r => ({ id: r.id, body: r.body, deleted_at: r.deleted_at });
 export async function retryFailed() { const o = (await db.allOut()).filter(x => x.failed); await db.putLocal([], o.map(x => { const y = { ...x, seq: ++seq }; delete y.failed; return y; })); await flush(); emit(); }
 
 // ---------- גישה לנתונים ----------
-export const list = type => [...S.docs.values()].filter(d => d.data.type === type && !d.deleted_at).map(d => ({ id: d.id, ...d.data }));
-export const get = id => { const d = S.docs.get(id); return d ? { id, ...d.data } : null; };
-export const trash = () => [...S.docs.values()].filter(d => d.deleted_at).sort((a, b) => b.deleted_at.localeCompare(a.deleted_at)).map(d => ({ id: d.id, deleted_at: d.deleted_at, ...d.data }));
+export const list = type => [...D().values()].filter(d => d.data.type === type && !d.deleted_at).map(d => ({ id: d.id, ...d.data }));
+export const get = id => { const d = D().get(id); return d ? { id, ...d.data } : null; };
+export const trash = () => [...D().values()].filter(d => d.deleted_at).sort((a, b) => b.deleted_at.localeCompare(a.deleted_at)).map(d => ({ id: d.id, deleted_at: d.deleted_at, ...d.data }));
 async function write(items) {
+  if (show) { const at = new Date().toISOString(); for (const { id, data, deleted_at = null } of items) { fake.add(id); show.set(id, { id, data: clean(data), updated_at: at, deleted_at }); } return emit(); }
+  // פעולה מהסיור שהסתיימה רק אחרי שהוא נסגר לא נכנסת לנתונים האמיתיים
+  items = items.filter(i => i.data && !fake.has(i.id) && !fake.has(i.data.of)); if (!items.length) return;
   items.forEach(i => touched.add(i.id));
   const at = new Date().toISOString(), rows = [];
-  for (const { id, data, deleted_at = null } of items) { const d = clean(data); rows.push({ id, body: await seal(d), updated_at: at, deleted_at }); S.docs.set(id, { id, data: d, updated_at: at, deleted_at }); }
+  for (const { id, data, deleted_at = null } of items) { const d = clean(data); rows.push({ id, body: await seal(d), updated_at: at, deleted_at }); D().set(id, { id, data: d, updated_at: at, deleted_at }); }
   await db.putLocal(rows, rows.map(row => ({ id: row.id, row, seq: ++seq }))); await count(); emit();
   flush().then(emit, emit);
 }
-export async function save(item) { const id = item.id || uid(); await write([{ id, data: { ...(S.docs.get(id) || {}).data, ...item } }]); return id; }
-export const saveMany = items => write(items.map(i => ({ id: i.id || uid(), data: { ...(S.docs.get(i.id) || {}).data, ...i } })));
-export const remove = id => write([{ id, data: S.docs.get(id).data, deleted_at: new Date().toISOString() }]);
-export const restore = id => write([{ id, data: S.docs.get(id).data }]);
+export async function save(item) { const id = item.id || uid(); await write([{ id, data: { ...(D().get(id) || {}).data, ...item } }]); return id; }
+export const saveMany = items => write(items.map(i => ({ id: i.id || uid(), data: { ...(D().get(i.id) || {}).data, ...i } })));
+export const remove = id => write([{ id, data: (D().get(id) || {}).data, deleted_at: new Date().toISOString() }]);
+export const restore = id => write([{ id, data: (D().get(id) || {}).data }]);
 
 // ---------- גיבוי ושחזור ----------
 // ברמה vault הקובץ מוצפן ונפתח רק עם סיסמת הכספת או מפתח השחזור. ברמות האחרות הוא קריא, ולכן צריך לשמור עליו.

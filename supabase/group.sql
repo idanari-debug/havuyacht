@@ -142,7 +142,8 @@ begin
       'members', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) || case when x.left_at is null then '{}' else jsonb_build_object('left', true, 'counted', x.counted) end || case when g.owner = m.id then jsonb_build_object('old', x.olds) else '{}' end order by x.created_at), '[]') from havuyacht.members x where x.grp = m.grp),
       'me', m.id, 'my', m.name, 'notes', m.notes, 'closed', g.closed, 'rate', (select jsonb_build_object('v', x.v, 'day', x.day) from havuyacht.rates x order by x.day desc limit 1), 'admin', g.owner = m.id,
       'backs', case when g.owner = m.id then (select coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'member', y.member, 'pin', y.pin, 'at', y.at) order by y.at), '[]') from havuyacht.backs y join havuyacht.members x on x.id = y.member where x.grp = m.grp and x.left_at is null and y.state = 'wait' and y.at > now() - interval '3 days') else '[]' end,
-      'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'body', x.body || jsonb_build_object('by', x.member), 'updated_at', x.updated_at, 'deleted_at', x.deleted_at) order by x.id), '[]') from (select * from havuyacht.docs y where y.grp = m.grp
+      'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'body', case when x.hid then jsonb_build_object('type', 'vote', 'of', x.body -> 'of', 'opt', x.body -> 'opt') else x.body || jsonb_build_object('by', x.member) end, 'updated_at', case when x.hid then to_jsonb(encode(sha256(convert_to(g.code_hash || x.id::text || x.updated_at::text, 'UTF8')), 'hex')) else to_jsonb(x.updated_at) end, 'deleted_at', x.deleted_at) order by x.id), '[]') from (select y.*, (y.member <> m.id and y.body ->> 'type' = 'vote' and exists (select 1 from havuyacht.docs q where q.grp = m.grp and q.id::text = y.body ->> 'of' and q.body ->> 'anon' = 'true')) hid from havuyacht.docs y where y.grp = m.grp
+        -- הצבעה אנונימית: כל אחד מקבל את הקול שלו, ומהאחרים רק מה נבחר, בלי מי ובלי מתי (hid)
         -- פרטים אישיים (fill) יוצאים מהשרת רק אל מי שמילא ואל מי שביקש
         and (y.body ->> 'type' is distinct from 'fill' or y.member = m.id or exists (select 1 from havuyacht.docs q where q.grp = m.grp and q.member = m.id and q.body ->> 'type' = 'ask' and q.id::text = y.body ->> 'of'))
         order by y.id limit 1000 offset greatest(0, coalesce((b ->> 'off')::int, 0))) x));
@@ -161,6 +162,8 @@ begin
       d := null; select * into d from havuyacht.docs x where x.id = (r ->> 'id')::uuid;
       insert into havuyacht.history (id, body) select x.id, x.body from havuyacht.docs x where x.id = (r ->> 'id')::uuid and x.body is distinct from (r -> 'body') - 'by';
       delete from havuyacht.history x where x.id = (r ->> 'id')::uuid and x.n <= (select y.n from havuyacht.history y where y.id = (r ->> 'id')::uuid order by y.n desc offset 10 limit 1);
+      -- הצבעה שנפתחה כאנונימית נשארת כזאת לתמיד. אחרת אפשר היה לפתוח אותה אחרי שכולם בחרו
+      if d.body ->> 'type' = 'poll' and d.body ->> 'anon' = 'true' then r := jsonb_set(r, '{body}', (r -> 'body') || '{"type":"poll","anon":true}'); end if;
       insert into havuyacht.docs as x (id, grp, member, body, deleted_at) values ((r ->> 'id')::uuid, m.grp, m.id, (r -> 'body') - 'by', (r ->> 'deleted_at')::timestamptz)
         on conflict (id) do update set body = excluded.body, deleted_at = excluded.deleted_at, updated_at = now() where x.grp = m.grp;
       -- התראה שנכשלה לא עוצרת שמירה

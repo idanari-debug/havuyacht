@@ -5,14 +5,15 @@ import * as store from './store.js';
 import * as D from './drive.js';
 import * as up from './uploads.js';
 import { $, esc, icon, toast, sheet, closeSheet, sheetOpen, ltr } from './ui.js';
-const DEMO = CONFIG.mode === 'demo', START = '2027-06-12', END = '2027-06-19', DAY = 864e5;
+// sample: דגם, או הסיור, שמציג נתוני דוגמה גם במצב האמיתי
+const DEMO = CONFIG.mode === 'demo', sample = () => DEMO || store.staged(), START = '2027-06-12', END = '2027-06-19', DAY = 864e5;
 let U = null, picks = null, wanted = '';   // picks: מה נבחר להורדה, או null כשלא בוחרים
 const file = (accept, multiple) => { const i = document.createElement('input'); Object.assign(i, { type: 'file', accept, multiple, hidden: true, tabIndex: -1 }); document.body.append(i); return i; };
 // ---------- הפריטים ----------
 const local = new Map(), ART = ['#FFC42E,#F0432A,#0B7F9E', '#BFE6EC,#fff,#0A7488', '#FFB3C1,#FF6B4A,#17607A', '#0B3A46,#FFE3A6,#0A7488', '#A9DCF5,#FFC54A,#D5A067', '#F0432A,#FFC42E,#0B3A46'];
 const art = k => { const [a, b, c] = ART[k].split(','); return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path fill="${a}" d="M0 0h100v100H0z"/><circle cx="${30 + k * 9}" cy="${38 + k % 3 * 6}" r="${15 + k * 2}" fill="${b}"/><path fill="${c}" d="M0 62h100v38H0z"/><path d="M${44 + k * 3} 30v36h-20zM${47 + k * 3} 24q18 20 16 42h-16zM${24 + k * 3} 69h44l-7 9H${31 + k * 3}z" fill="#fff"/></svg>`; };
 const plus = n => new Date(Date.parse(START) + n * DAY).toISOString().slice(0, 10);
-const items = () => DEMO ? store.list('photo').filter(x => !x.local || local.has(x.id)).map(x => ({ id: x.id, cid: x.id, by: x.by, mime: x.mime || 'image/jpeg', size: x.size || 1, day: typeof x.day === 'number' ? plus(x.day) : x.day, taken: x.taken, at: x.at, art: x.local ? null : x.art })) : [...D.L.items.values()].filter(x => !x.gone);
+const items = () => sample() ? store.list('photo').filter(x => !x.local || local.has(x.id)).map(x => ({ id: x.id, cid: x.id, by: x.by, mime: x.mime || 'image/jpeg', size: x.size || 1, day: typeof x.day === 'number' ? plus(x.day) : x.day, taken: x.taken, at: x.at, art: x.local ? null : x.art })) : [...D.L.items.values()].filter(x => !x.gone);
 const vid = x => x.mime.startsWith('video'), when = x => x.taken && x.taken.slice(0, 10) === x.day ? x.taken : x.day + 'T' + (x.at || '').slice(11, 19), before = x => x.day < START;
 const get = k => items().find(x => x.cid === k);
 const NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'], dm = d => ltr(+d.slice(8) + '.' + +d.slice(5, 7)), dayName = d => d < START || d > END ? dm(d) : `${NAMES[new Date(d + 'T12:00:00Z').getUTCDay()]}, ${dm(d)}`;
@@ -25,30 +26,30 @@ const count = l => { const v = l.filter(vid).length, p = l.length - v; return [p
 // ---------- המסך ----------
 const PLAY = '<i class="pv1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></i>';
 // שכבת תמונה: הכתובת מגיעה מגוגל אחרי שהמסך כבר נבנה (hydrate), ולכן היא לא כתובה כאן
-const shot = (x, n) => x.art != null ? art(x.art) : DEMO ? vid(x) ? `<video src="${local.get(x.cid)}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${local.get(x.cid)}" alt="">` : pend(x.id, x.day, n);
+const shot = (x, n) => x.art != null ? art(x.art) : sample() ? vid(x) ? `<video src="${local.get(x.cid)}#t=0.1" muted playsinline preload="metadata"></video>` : `<img src="${local.get(x.cid)}" alt="">` : pend(x.id, x.day, n);
 const pend = (id, day, n) => { const u = D.thumb(id, n); return `<img data-th="${id}" data-d="${day || ''}" data-n="${n}" alt="" ${u ? `src="${u}"` : ''}>`; };
 // שער של סרטון בפיד
-export const cover = id => DEMO ? '' : pend(id, (D.byFile(id) || {}).day, 800);
+export const cover = id => sample() ? '' : pend(id, (D.byFile(id) || {}).day, 800);
 const tile = (x, n) => { const on = picks && picks.has(x.cid); return `<button data-a="pic" data-k="${x.cid}" ${picks ? `aria-pressed="${on}"` : ''} aria-label="${vid(x) ? 'סרטון' : 'תמונה'} של ${esc(U.person(x.by).name)}">${shot(x, 400)}${vid(x) ? PLAY : ''}${n ? `<em>${n}</em>` : ''}${picks ? `<u>${on ? icon('check') : ''}</u>` : ''}</button>`; };
 const dirUrl = () => `https://drive.google.com/drive/folders/${D.L.folder}`;
 export function view(top, state) {
-  const g = groups(), all = g.flatMap(x => x[1]), st = DEMO ? 'on' : D.L.state, c = new Map(); for (const t of ['react', 'say']) for (const x of store.list(t)) c.set(x.of, (c.get(x.of) || 0) + 1);
-  const open = !DEMO && D.L.folder && /^[\w-]+$/.test(D.L.folder), ready = st === 'on';
+  const g = groups(), all = g.flatMap(x => x[1]), st = sample() ? 'on' : D.L.state, c = new Map(); for (const t of ['react', 'say']) for (const x of store.list(t)) c.set(x.of, (c.get(x.of) || 0) + 1);
+  const open = !sample() && D.L.folder && /^[\w-]+$/.test(D.L.folder), ready = st === 'on';
   const bar = all.length && ready ? `<div class="albt">${picks ? `<b>${picks.size ? `נבחרו ${ltr(picks.size)}` : 'נוגעים במה שרוצים להוריד'}</b>` : `<button class="btn sm" data-a="albPick">בחירה להורדה</button>${!open ? '' : api.admin ? '<button class="btn sm" id="gdir" data-a="albDir">התיקייה בגוגל</button>' : `<a class="btn sm" id="gdir" href="${dirUrl()}" target="_blank" rel="noopener noreferrer">התיקייה בגוגל</a>`}`}</div>` : '';
   const body = st === 'broken' ? `<div class="card"><b>החיבור לגוגל נותק</b><p class="mut">${api.admin ? 'מה שכבר עלה שמור בתיקייה. מחברים שוב עם חשבון הטיול, וממשיכים מאותו מקום.' : 'מה שכבר עלה שמור. מי שמנהל את החבורה צריך לחבר שוב.'}</p>${api.admin ? '<button class="btn pri" data-a="albLink">לחבר שוב</button>' : ''}</div>`
     : st === 'off' ? U.blank('האלבום עוד לא מחובר', 'אחרי החיבור, התמונות והסרטונים של כולם יופיעו כאן.') : st === null ? store.S.online ? '<p class="note">האלבום נטען…</p>' : '<p class="note">האלבום ייטען כשתהיה קליטה</p>'
     : g.length ? g.map(([k, l]) => `<section class="alday"><div class="alh"><h2>${k ? dayName(k) : 'לפני הטיול'}</h2>${picks ? `<button class="btn sm" data-a="albDay" data-k="${k || 'pre'}">${l.every(x => picks.has(x.cid)) ? 'לבטל את כולם' : 'לבחור את כולם'}</button>` : `<small>${count(l)}</small>`}</div><div class="wall ${l.length < 3 ? 'few n' + l.length : ''}">${l.map(x => tile(x, c.get(x.cid))).join('')}</div></section>`).join('')
     : U.blank('האלבום עוד ריק', 'תמונות וסרטונים של כולם, מסודרים לפי הימים שבהם צולמו.');
-  return `${top('album', 'אלבום', 'home', all.length ? `<p>${count(all)}</p>` : '')}<section class="sheetish">${state}${DEMO ? '<p class="note">בדגם, מה שמוסיפים נשאר רק בטלפון הזה עד שסוגרים.</p>' : ''}${stopped()}${bar}${body}</section>${!ready ? '' : `<div class="dock ${picks ? 'two' : ''}">${picks ? `<button class="btn" data-a="albPick">ביטול</button><button class="btn pri" data-a="albGet" ${picks.size ? '' : 'disabled'}><span>להוריד${picks.size ? ' ' + ltr(picks.size) : ''}</span></button>` : '<button class="btn pri" data-a="upload">להוסיף תמונות וסרטונים</button>'}</div>`}`;
+  return `${top('album', 'אלבום', 'home', all.length ? `<p>${count(all)}</p>` : '')}<section class="sheetish">${state}${DEMO && !store.staged() ? '<p class="note">בדגם, מה שמוסיפים נשאר רק בטלפון הזה עד שסוגרים.</p>' : ''}${stopped()}${bar}${body}</section>${!ready ? '' : `<div class="dock ${picks ? 'two' : ''}">${picks ? `<button class="btn" data-a="albPick">ביטול</button><button class="btn pri" data-a="albGet" ${picks.size ? '' : 'disabled'}><span>להוריד${picks.size ? ' ' + ltr(picks.size) : ''}</span></button>` : '<button class="btn pri" data-a="upload">להוסיף תמונות וסרטונים</button>'}</div>`}`;
 }
 // קבצים שנעצרו וצריכים החלטה, לפי הסיבה. בלי שמות קבצים: האייפון משנה אותם
 const why = () => { const m = new Map(); for (const x of up.status().stop) if (D.L.state !== 'broken' || !/^(grant|off)$/.test(x.kind || '')) m.has(x.stop) ? m.get(x.stop).push(x) : m.set(x.stop, [x]); return [...m]; };
-const stopped = () => DEMO ? '' : why().map(([t, l], i) => `<div class="card stopd"><b>${l.length === 1 ? 'קובץ אחד לא עלה' : ltr(l.length) + ' קבצים לא עלו'}</b><p>${esc(t)}</p><div class="two">${l[0].need ? '<button class="btn pri sm" data-a="upload">לבחור שוב</button>' : `<button class="btn pri sm" data-a="albAgain" data-k="${i}">לנסות שוב</button>`}<button class="btn sm" data-a="albDrop" data-k="${i}">לוותר</button></div></div>`).join('');
+const stopped = () => sample() ? '' : why().map(([t, l], i) => `<div class="card stopd"><b>${l.length === 1 ? 'קובץ אחד לא עלה' : ltr(l.length) + ' קבצים לא עלו'}</b><p>${esc(t)}</p><div class="two">${l[0].need ? '<button class="btn pri sm" data-a="upload">לבחור שוב</button>' : `<button class="btn pri sm" data-a="albAgain" data-k="${i}">לנסות שוב</button>`}<button class="btn sm" data-a="albDrop" data-k="${i}">לוותר</button></div></div>`).join('');
 // ---------- תמונות מוקטנות: רק מה שקרוב למסך ----------
 let seen = null; const again = new Map();
 async function load(i, fresh) { const { th: id, d, n } = i.dataset; try { const u = await D.thumbFor(id, d, +n, fresh); if (!i.isConnected) return; if (u) { i.src = u; return; } } catch (e) {} const k = (again.get(id) || 0) + 1; again.set(id, k); if (i.isConnected && k < 14) setTimeout(() => i.isConnected && !i.getAttribute('src') && load(i, k > 1), Math.min(60000, 3000 * k)); }   // גוגל עוד מכינה אותה
 export function hydrate(root) {
-  if (DEMO) return; if (seen) seen.disconnect(); const l = root.querySelectorAll('img[data-th]:not([src])'); if (!l.length) return;
+  if (sample()) return; if (seen) seen.disconnect(); const l = root.querySelectorAll('img[data-th]:not([src])'); if (!l.length) return;
   seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { seen.unobserve(e.target); load(e.target); } }), { root: root.querySelector('.view'), rootMargin: '900px' }); l.forEach(i => seen.observe(i));
 }
 // כתובת שפגה: מבקשים אחת חדשה, פעם אחת
@@ -56,9 +57,9 @@ export function missed(i) { i.removeAttribute('src'); if (i.dataset.x) return; i
 // ---------- צפייה ----------
 // נגן אחד לכל הסרטונים כאן: אחרי נגיעה אחת האייפון מרשה לו קול גם בסרטון הבא
 const W = document.createElement('video'); Object.assign(W, { playsInline: true, controls: true, preload: 'auto' }); W.setAttribute('playsinline', ''); let loud = false;
-const srcOf = x => DEMO ? local.get(x.cid) : D.media(x);
+const srcOf = x => sample() ? local.get(x.cid) : D.media(x);
 async function full(x, tick, sig, name) {
-  if (!DEMO) return D.fetchFile(x, tick, sig, name); name ||= D.nameOf(x); if (x.art == null) return new File([await (await fetch(local.get(x.cid))).blob()], name, { type: x.mime });
+  if (!sample()) return D.fetchFile(x, tick, sig, name); name ||= D.nameOf(x); if (x.art == null) return new File([await (await fetch(local.get(x.cid))).blob()], name, { type: x.mime });
   const i = new Image(), c = document.createElement('canvas'); i.src = 'data:image/svg+xml,' + encodeURIComponent(art(x.art).replace('<svg', '<svg width="1200" height="1200"')); await i.decode(); c.width = c.height = 1200; c.getContext('2d').drawImage(i, 0, 0); return new File([await new Promise(r => c.toBlob(r, 'image/jpeg', .9))], name, { type: 'image/jpeg' });
 }
 // חלון השמירה של האייפון נפתח רק מיד אחרי נגיעה. לכן קודם מכינים, ואז לוחצים. מחזיר false אם סגרו בלי לשמור
@@ -80,8 +81,8 @@ export function open(k) {
     const empty = n => { slots[n].innerHTML = ''; slots[n].classList.remove('live'); if (urls.has(n)) { URL.revokeObjectURL(urls.get(n)); urls.delete(n); } };
     const rx = () => { $('.prx', p).innerHTML = U.reacts(l[i].cid); };
     const draw = () => {
-      const x = l[i], mine = x.by === U.me(), r = !DEMO && vid(x) && U.reelOf(x.id), tm = x.taken && x.taken.slice(0, 10) === x.day ? ', ' + ltr(x.taken.slice(11, 16)) : '';
-      $('.pinfo', p).innerHTML = `<div class="ln1">${U.face(U.person(x.by).look, 40)}<span class="bodyb"><b>${U.who(x.by)}</b><small>${before(x) ? 'לפני הטיול, ' : ''}${dayName(x.day)}${tm}</small></span><small class="nn">${ltr(`${i + 1} / ${l.length}`)}</small></div><div class="acts"><button class="btn sm pri" data-o="get">להוריד</button>${!DEMO && vid(x) ? `<button class="btn sm" data-o="feed">${r ? 'לראות בפיד' : 'להוסיף לפיד'}</button>` : ''}${mine ? '<button class="btn sm" data-o="day">ליום אחר</button><button class="btn sm" data-o="del">מחיקה</button>' : ''}</div>`;
+      const x = l[i], mine = x.by === U.me(), r = !sample() && vid(x) && U.reelOf(x.id), tm = x.taken && x.taken.slice(0, 10) === x.day ? ', ' + ltr(x.taken.slice(11, 16)) : '';
+      $('.pinfo', p).innerHTML = `<div class="ln1">${U.face(U.person(x.by).look, 40)}<span class="bodyb"><b>${U.who(x.by)}</b><small>${before(x) ? 'לפני הטיול, ' : ''}${dayName(x.day)}${tm}</small></span><small class="nn">${ltr(`${i + 1} / ${l.length}`)}</small></div><div class="acts"><button class="btn sm pri" data-o="get">להוריד</button>${!sample() && vid(x) ? `<button class="btn sm" data-o="feed">${r ? 'לראות בפיד' : 'להוסיף לפיד'}</button>` : ''}${mine ? '<button class="btn sm" data-o="day">ליום אחר</button><button class="btn sm" data-o="del">מחיקה</button>' : ''}</div>`;
       rx(); $('.sayf', p).t.value = ''; $('.sayf .btn', p).textContent = 'שליחה'; delete $('.saybox', p).dataset.h; U.sayBind(p, x.cid, null);
     };
     const show = n => { if (n === cur || !l[n]) return; if (job) job.abort(); job = held = null; stop(); if (cur >= 0) { slots[cur].classList.remove('live'); } cur = i = n; for (let q = 0; q < l.length; q++) if (Math.abs(q - n) < 2) fill(q); else if (slots[q].firstChild) empty(q); draw(); if (loud && vid(l[n])) start(n); };
@@ -109,7 +110,7 @@ async function del(x) {
 }
 export async function undel(k) { const x = D.L.items.get(k); if (!x) return; try { await D.call('undel', { id: x.id }); await D.sync(); toast('שוחזר'); } catch (e) { toast(e.message); } }
 // מה שמחקתי מהאלבום בחודש האחרון, לסל המחזור
-export const bin = () => DEMO ? [] : [...D.L.items.values()].filter(x => x.gone && x.by === U.me() && Date.now() - Date.parse(x.gone) < 29 * DAY).sort((a, b) => b.gone.localeCompare(a.gone));
+export const bin = () => sample() ? [] : [...D.L.items.values()].filter(x => x.gone && x.by === U.me() && Date.now() - Date.parse(x.gone) < 29 * DAY).sort((a, b) => b.gone.localeCompare(a.gone));
 function toDay(x) {
   const l = [['', 'לפני הטיול'], ...Array.from({ length: 8 }, (_, n) => [plus(n), dayName(plus(n))])], on = before(x) ? '' : x.day;
   sheet(`<h2>לאיזה יום?</h2><div class="chips">${l.map(([v, n]) => `<button data-v="${v}" aria-pressed="${v === on}">${n}</button>`).join('')}</div>`, p => { p.onclick = async e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = b.dataset.v; await closeSheet(); if (v === on) return; const day = v || plus(-1);
@@ -151,7 +152,7 @@ function dir() {
     draw(); p.onclick = async e => { const b = e.target.closest('[data-w]'); if (!b || b.disabled) return; b.disabled = true; const on = !D.L.opened; try { await D.call('share', { on }); D.L.opened = on; toast(on ? 'התיקייה פתוחה למי שיש לו קישור' : 'התיקייה סגורה'); } catch (y) { toast(y.message); } if (p.isConnected) draw(); D.sync(); };
   });
 }
-export const broken = () => !DEMO && api.admin && D.L.state === 'broken';
+export const broken = () => !sample() && api.admin && D.L.state === 'broken';
 // ---------- פס ההעלאה: מעל התפריט, בכל מסך ----------
 const strip = document.createElement('button'); strip.id = 'upbar'; strip.hidden = true; strip.innerHTML = '<i></i><span role="status"></span>'; document.body.append(strip); strip.onclick = () => { if (!sheetOpen()) U.go(); };
 function drawBar() {
@@ -162,11 +163,11 @@ let was = ''; const upd = () => { drawBar(); const w = JSON.stringify(why().map(
 export { drawBar as bar };
 // ---------- מה קרה, ופתיחה מהתראה ----------
 // שורה אחת לכל אדם ושעה, ולא שורה לכל תמונה
-export function news() { const m = new Map(); if (!DEMO) for (const x of items()) { const k = x.by + (x.at || '').slice(0, 13), o = m.get(k); if (o) { o.l.push(x); if (x.at > o.at) o.at = x.at; } else m.set(k, { by: x.by, at: x.at, l: [x] }); } return [...m.values()].map(o => [o, `${count(o.l)} לאלבום`, 'album']); }
+export function news() { const m = new Map(); if (!sample()) for (const x of items()) { const k = x.by + (x.at || '').slice(0, 13), o = m.get(k); if (o) { o.l.push(x); if (x.at > o.at) o.at = x.at; } else m.set(k, { by: x.by, at: x.at, l: [x] }); } return [...m.values()].map(o => [o, `${count(o.l)} לאלבום`, 'album']); }
 export const nameOf = k => { const x = get(k); return x && (vid(x) ? 'סרטון באלבום' : 'תמונה באלבום'); };
 export async function want(k) { if (!get(k) && !DEMO) await D.sync(); if (!get(k)) return false; U.go(); setTimeout(() => open(k), 350); return true; }
 export const playable = r => /^drive:/.test(r.vid || '') ? D.media({ id: r.vid.slice(6), size: r.size, mime: r.mime }) : '';
-export const gone = id => { if (DEMO || !D.L.since) return false; const x = D.byFile(id); return !x || !!x.gone; };
+export const gone = id => { if (sample() || !D.L.since) return false; const x = D.byFile(id); return !x || !!x.gone; };
 // ---------- פעולות ----------
 // סימון בלי לבנות את המסך מחדש, כדי שהתמונות לא יהבהבו
 function mark() {
@@ -192,4 +193,4 @@ export function setup(x) {
   setInterval(() => { if (!document.hidden && U.main() && U.album() && !sheetOpen()) D.sync(); }, 30000);
 }
 export const enter = async () => { if (DEMO) return; await D.start(U.me()); await up.start(); D.sync(); };
-export const sync = () => DEMO || D.sync(); export const forget = () => DEMO || D.forget(); export const fragile = () => !DEMO && up.fragile(); export const send = (f, reel) => up.add([f], reel); export const linked = () => DEMO || D.L.state === 'on';
+export const sync = () => DEMO || D.sync(); export const forget = () => DEMO || D.forget(); export const fragile = () => !DEMO && up.fragile(); export const send = (f, reel) => up.add([f], reel); export const linked = () => sample() || D.L.state === 'on';

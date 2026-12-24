@@ -15,7 +15,7 @@ with sync_playwright() as p:
     g.fill('[name=name]','עידן');t('.join .pri');g.wait_for_timeout(700);s('look');t('#who [data-g="1"]');s('look_girl');t('#who [data-g="0"]');t('[data-t=gear]');t('[data-p=hold][data-i="3"]');s('look_gear');t('#sv');g.wait_for_timeout(2600)
     for i in range(60):
         if not g.locator('#tour').count():break
-        s(f'tour{i:02d}');t('[data-n]')
+        s(f'tour{i:02d}');t('.tc [data-n]')
     assert i>25 and not g.locator('#tour').count(),i
     s('home');g.evaluate("document.querySelector('.view').scrollTop=430");s('home2')
     a0=net();t('.tabs [data-k=money]');s('money')
