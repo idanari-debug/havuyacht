@@ -22,7 +22,7 @@ try:
     sql("create role anon nologin;create role authenticated nologin;create role service_role nologin;grant usage on schema public to anon,service_role;")
     for f in('group','spotify','push','photos'):sql(open(f'supabase/{f}.sql').read())
     sql("insert into havuyacht.groups(code_hash) values(encode(sha256('TESTCODE1234'),'hex'))")
-    tk=[json.loads(sql(f"set role anon;select public.havuyacht_call('join',null,'{{\"sure\":true,\"code\":\"TESTCODE1234\",\"name\":\"{n}\"}}')")) for n in('אלון','בר','גל')]
+    tk=[json.loads(sql(f"set role anon;select public.havuyacht_call('join',null,'{{\"sure\":true,\"pass\":\"גלים 2027\",\"code\":\"TESTCODE1234\",\"name\":\"{n}\"}}')")) for n in('אלון','בר','גל')]
     for j in tk:sql(f"insert into havuyacht.docs(id,grp,member,body) select gen_random_uuid(),grp,id,'{{\"type\":\"me\",\"look\":{{\"g\":0,\"skin\":1,\"cut\":1,\"hair\":1,\"suit\":1,\"wear\":0,\"mood\":0,\"beard\":0,\"hat\":0,\"eyes\":0,\"hold\":0}}}}' from havuyacht.members where id='{j['id']}';insert into havuyacht.push_subs(endpoint,member,p256dh,auth) values('https://web.push.apple.com/{j['id']}','{j['id']}','x','y')")
     from PIL import Image,ImageDraw
     def jpg(name,at,c='#0A7488',n=''):

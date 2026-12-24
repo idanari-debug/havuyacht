@@ -10,7 +10,7 @@ export function travel(root, old, y, v, from, to) {
   const end = () => { if (old.isConnected) clear(sceneOf(old)); old.remove(); }, kids = (s, d) => s && [...s.children].slice(0, 7).forEach((e, i) => play(e, [{ opacity: 0, transform: `translateY(${d}px)` }, { opacity: 1, transform: 'none' }], { ms: 380, delay: 70 + i * 32, fill: 'backwards' }));
   if (a < 0 || b < 0 || dark) { const deep = b < 0 || to === 'feed'; play(old, [{ transform: 'none', opacity: 1 }, { transform: `scale(${deep ? 1.045 : .955})`, opacity: 0 }], { ms: 260, fill: 'forwards' }).then(end); play(v, [{ transform: `scale(${deep ? .945 : 1.05})`, opacity: 0 }, { transform: 'none', opacity: 1 }], { ms: 380 }); return deep && !dark ? kids(sheetOf(v), 16) : null; }
   // בעברית הלשונית הבאה יושבת משמאל
-  const dir = b > a ? -1 : 1, so = sceneOf(old), sn = sceneOf(v), W = root.clientWidth;
+  const dir = b > a ? -1 : 1, so = sceneOf(old), sn = sceneOf(v), W = v.clientWidth;
   if (so) play(so, [{ transform: 'none' }, { transform: `translateX(${-dir * W}px)` }], { ms: MS, ease: 'glide', fill: 'forwards' }).then(end); else setTimeout(end, MS);
   if (sn) { play(sn, [{ transform: `translateX(${dir * W}px)` }, { transform: 'none' }], { ms: MS, ease: 'glide' }); const art = sn.querySelector('.scn'), t = sn.querySelector('.ttl'); if (art) play(art, [{ transform: `translateX(${dir * 46}px)` }, { transform: 'none' }], { ms: MS + 240 }); if (t) play(t, [{ transform: `translateX(${dir * 70}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { ms: MS + 120, delay: 60, fill: 'backwards' }); }
   const s0 = sheetOf(old), s1 = sheetOf(v); if (s0) play(s0, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(26px)', opacity: 0 }], { ms: 170, fill: 'forwards' });

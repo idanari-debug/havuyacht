@@ -35,7 +35,7 @@ begin
   if public.havuyacht_call('yes', kA, jsonb_build_object('id', r ->> 'id')) ->> 'error' is null then bad := bad || ' אישור אחרי דחייה;'; end if;
   perform public.havuyacht_call('back', null, jsonb_build_object('code', 'GOODCODE1234', 'id', B, 'key', kN)); r := public.havuyacht_call('list', kA) -> 'backs' -> 0; perform public.havuyacht_call('yes', kA, jsonb_build_object('id', r ->> 'id'));
   if public.havuyacht_call('me', kN) ->> 'id' is distinct from B or public.havuyacht_call('wait', null, jsonb_build_object('key', kN)) ->> 'state' <> 'ok' then bad := bad || ' האישור לא הכניס;'; end if;
-  if public.havuyacht_call('me', kB) ->> 'status' is distinct from '401' then bad := bad || ' הטלפון הישן נשאר מחובר;'; end if;
+  if public.havuyacht_call('me', kB) ->> 'id' is distinct from B then bad := bad || ' האישור ניתק מכשיר אחר;'; end if;
   for i in 1..4 loop r := public.havuyacht_call('back', null, jsonb_build_object('code', 'GOODCODE1234', 'id', B, 'key', repeat(i::text, 64))); end loop; if r ->> 'status' is distinct from '429' then bad := bad || ' הצפת בקשות;'; end if;
   -- עזב: אין גישה, הרשומות והשם נשארים, ואין דרך חזרה בלי המנהל
   perform public.havuyacht_call('put', kN, '{"rows":[{"id":"22222222-0000-4000-8000-0000000000aa","body":{"type":"exp"}}]}');
@@ -72,7 +72,7 @@ begin
     if public.havuyacht_call('merge', kX, jsonb_build_object('id', D, 'to', B)) ->> 'status' is distinct from '403' then bad := bad || ' חבר איחד;'; end if;
     if public.havuyacht_call('merge', kA2, jsonb_build_object('id', A, 'to', B)) ->> 'error' is null or public.havuyacht_call('merge', kA2, jsonb_build_object('id', D, 'to', D)) ->> 'error' is null or public.havuyacht_call('merge', kA2, jsonb_build_object('id', D, 'to', C)) ->> 'error' is null then bad := bad || ' איחוד אסור התקבל;'; end if;
     if public.havuyacht_call('merge', kA2, jsonb_build_object('id', D, 'to', B)) ->> 'ok' is null then bad := bad || ' איחוד;'; end if;
-    L := public.havuyacht_call('list', kD); if L ->> 'me' is distinct from B or public.havuyacht_call('me', kX) ->> 'status' is distinct from '401' then bad := bad || ' הטלפון של הכפול לא עבר לחשבון;'; end if;
+    L := public.havuyacht_call('list', kD); if L ->> 'me' is distinct from B or public.havuyacht_call('me', kX) ->> 'id' is distinct from B then bad := bad || ' המכשירים של שני החשבונות לא מחוברים יחד;'; end if;
     if position(D in L::text) > 0 or (select count(*) from jsonb_array_elements(L -> 'members') x where x -> 'left' is null) <> 2 then bad := bad || ' נשאר זכר לכפול;'; end if;
     select x -> 'body' into e from jsonb_array_elements(L -> 'docs') x where x ->> 'id' = '33333333-0000-4000-8000-000000000004';
     if e -> 'raw' <> jsonb_build_object(A, 200, B, 700) or e -> 'ids' <> jsonb_build_array(A, B) or e ->> 'payer' <> B then bad := bad || ' סכומים אחרי איחוד;'; end if;

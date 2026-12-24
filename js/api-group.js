@@ -21,6 +21,8 @@ export const token = () => me && me.token;
 export let members = me ? load(MKEY, []) : [];
 // רק אצל מי שמנהל: הרשאת ניהול, ובקשות של חברים לחזור מטלפון אחר. השרת בודק שוב כל פעולה
 export let admin = false, backs = [], notes = {}, closed = false;
+// יש סיסמה לחשבון? null: עוד לא ידוע
+export let pass = null;
 // שער האירו האחרון מהשרת. נשמר גם במכשיר, כדי שהוצאה בלי קליטה תקבל שער עדכני
 const RKEY = CONFIG.id + '.rate'; export let rate = load(RKEY, null);
 async function call(a, b = {}) {
@@ -35,15 +37,23 @@ async function call(a, b = {}) {
       if (me.token === t && me.next) { keep({ ...me, token: me.next, next: undefined }); return call(a, b); }
       if (me.token !== t) return call(a, b); keep(null);
     }
-    throw Object.assign(new ApiError(j.status || 400, j.error), { taken: j.taken, as: j.as, names: j.names, closed: j.closed });
+    throw Object.assign(new ApiError(j.status || 400, j.error), { taken: j.taken, as: j.as, names: j.names, closed: j.closed, pass: j.pass, wrong: j.wrong, nopass: j.nopass, nobody: j.nobody });
   }
   return j;
 }
 // ---------- כניסה ----------
 // המפתח האישי נוצר כאן ונשמר לפני השליחה. אם הקליטה נפלה באמצע, ניסיון נוסף מזהה שכבר נרשמנו
 const key = () => { if (!door.key) setDoor({ key: [...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join('') }); return door.key; };
-export async function join(code, name) { const n = name.trim(), j = await call('join', { code: code.trim().toUpperCase(), name: n, key: key(), sure: true }); setDoor({ code: code.trim().toUpperCase() }); keep({ id: j.id, token: j.token, name: j.name || n }); setDoor(null); }
-// מי שכבר נרשם: בוחרים את השם, ומחכים לאישור. הטלפון הקודם מתנתק ברגע שמאשרים
+// שם המכשיר, כדי לזהות אותו ברשימה בהגדרות
+const UA = navigator.userAgent, device = /iPhone|iPod/.test(UA) ? 'אייפון' : /iPad/.test(UA) || /Macintosh/.test(UA) && navigator.maxTouchPoints > 1 ? 'אייפד' : /Android/.test(UA) ? 'אנדרואיד' : /Macintosh/.test(UA) ? 'מק' : 'מחשב';
+const inside = (code, n, j) => { setDoor({ code }); keep({ id: j.id, token: j.token, name: j.name || n }); pass = true; setDoor(null); };
+export async function join(code, name, pw) { const c = code.trim().toUpperCase(), n = name.trim(); inside(c, n, await call('join', { code: c, name: n, pass: pw, key: key(), dev: device, sure: true })); }
+// אותו משתמש ממכשיר נוסף. המכשירים האחרים נשארים מחוברים
+export async function login(code, name, pw) { const c = code.trim().toUpperCase(), n = name.trim(); inside(c, n, await call('login', { code: c, name: n, pass: pw, key: key(), dev: device })); }
+export const setPass = async (pw, old) => { await call('pass', { pass: pw, old }); pass = true; };
+export const devices = () => call('devs');
+export const dropDevice = id => call('dev_off', { id });
+// שכחו סיסמה: בוחרים את השם, ומחכים לאישור. אחרי האישור בוחרים סיסמה חדשה
 export const names = code => call('who', { code });
 export async function askBack(code, id, name) { const j = await call('back', { code, id, key: key() }); setDoor({ back: { id, name, pin: j.pin } }); }
 export async function checkBack() { const j = await call('wait', { key: key() }); if (j.state === 'ok') { keep({ id: j.id, token: door.key, name: j.name }); setDoor(null); } return j.state; }
@@ -51,7 +61,7 @@ export async function checkBack() { const j = await call('wait', { key: key() })
 export const moveHash = () => '#m=' + btoa(JSON.stringify([me.id, me.token]));
 export const moveLink = () => location.origin + location.pathname + '?live' + moveHash();
 export async function acceptMove(hash) { let id, tok; try { [id, tok] = JSON.parse(atob(hash)); } catch (e) { throw new ApiError(400, 'הקישור האישי לא תקף'); } const was = me, crew = members; me = { id, token: tok }; try { const j = await call('me'); keep({ id: j.id, token: tok, name: j.name }); setDoor(null); } catch (e) { keep(was); members = crew; throw e; } }
-export async function signOut() { keep(null); }
+export async function signOut() { try { await call('bye'); } catch (e) { if (!e.status) throw e; } keep(null); }
 // ---------- ניהול החבורה ----------
 // השם הוא תווית בלבד: המזהה והמפתח לא משתנים
 export async function rename(name) { const j = await call('myname', { name }); keep({ ...me, name: j.name }); members = members.map(m => m.id === me.id ? { ...m, name: j.name } : m); hold(MKEY, members); return j.name; }
@@ -62,6 +72,6 @@ export async function rotate() { const k = [...crypto.getRandomValues(new Uint8A
 // ---------- נתונים ----------
 export async function listDocs() {
   const out = [];
-  for (let off = 0; ; off += 1000) { const j = await call('list', { off }); members = j.members; notes = j.notes || {}; closed = !!j.closed; if (j.rate) { rate = j.rate; hold(RKEY, rate); } if (me && j.me && (j.me !== me.id || j.my !== me.name)) keep({ ...me, id: j.me, name: j.my }); admin = !!j.admin; backs = j.backs || []; hold(MKEY, members); out.push(...j.docs); if (j.docs.length < 1000) return out; }
+  for (let off = 0; ; off += 1000) { const j = await call('list', { off, dev: device }); pass = j.pass === undefined ? null : !!j.pass; members = j.members; notes = j.notes || {}; closed = !!j.closed; if (j.rate) { rate = j.rate; hold(RKEY, rate); } if (me && j.me && (j.me !== me.id || j.my !== me.name)) keep({ ...me, id: j.me, name: j.my }); admin = !!j.admin; backs = j.backs || []; hold(MKEY, members); out.push(...j.docs); if (j.docs.length < 1000) return out; }
 }
 export async function upsertDocs(rows) { return call('put', { rows }); }

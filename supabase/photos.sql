@@ -67,7 +67,7 @@ begin
   if a = 'gone' then update havuyacht.photos_files y set state = 'gone', url = null where y.id = b ->> 'id'; return '{"ok":true}'; end if;
 
   -- מכאן: פעולות של חבר, לפי המפתח האישי שלו. מי שהוסר מהחבורה לא נכנס
-  select * into m from havuyacht.members y where y.token_hash = h and y.left_at is null;
+  select * into m from havuyacht.who(h);
   if m.id is null then return jsonb_build_object('error', 'צריך להצטרף מחדש', 'status', 401); end if;
   select * into s from havuyacht.photos y where y.grp = m.grp;
   select y.owner = m.id into own from havuyacht.groups y where y.id = m.grp; own := coalesce(own, false);

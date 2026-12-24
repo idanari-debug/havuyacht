@@ -39,7 +39,7 @@ begin
   if a = 'unlock' then update havuyacht.spotify y set lock_until = '-infinity' where y.grp = (b ->> 'grp')::uuid; return '{"ok":true}'; end if;
 
   -- מכאן: פעולות של חבר, לפי המפתח האישי שלו
-  select * into m from havuyacht.members y where y.token_hash = h;
+  select * into m from havuyacht.who(h);
   if m.id is null then return jsonb_build_object('error', 'צריך להצטרף מחדש', 'status', 401); end if;
   select * into s from havuyacht.spotify y where y.grp = m.grp;
   if a = 'start' then
