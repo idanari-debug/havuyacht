@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: https://*.googleusercontent.com; media-src 'self' blob:; connect-src 'self' https://nxhxxujhcvvbbrydjopl.supabase.co https://www.googleapis.com; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>ניסיון תמונות</title><link rel="icon" href="../icons/icon-192.png"><link rel="stylesheet" href="../css/theme.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 var(--f-body);padding:max(20px,env(safe-area-inset-top)) 18px calc(40px + env(safe-area-inset-bottom));max-width:620px;margin-inline:auto}
+h1{font-size:28px;line-height:1.2;margin:4px 0 4px}h2{font-size:19px;margin:0 0 6px}p{margin:0 0 12px}.mut{color:var(--mut)}
+section{background:var(--card);border-radius:18px;padding:18px;margin-top:14px}[hidden]{display:none!important}
+button,.pick{appearance:none;border:0;border-radius:14px;min-height:50px;padding:12px 18px;font:700 17px/1.3 var(--f-body);background:var(--acc);color:var(--on-acc);width:100%;cursor:pointer;display:block;text-align:center;text-decoration:none}
+button.q{background:var(--bg);color:var(--ink);min-height:44px;width:auto;padding:10px 14px;font-size:15px;font-weight:600}button:disabled{opacity:.5}
+textarea{width:100%;min-height:84px;border:1.5px solid var(--line);border-radius:12px;padding:12px;font:400 16px/1.4 var(--f-body);background:var(--card);color:var(--ink);margin-bottom:10px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}.bad{color:var(--bad);font-weight:600}
+.it{padding:14px 0;border-top:1px solid var(--line)}.it:first-child{border-top:0;padding-top:0}.nm{font-weight:700;overflow-wrap:anywhere}.bar{height:8px;border-radius:8px;background:var(--line);overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.media{margin-top:10px}.media img,.media video{width:100%;max-height:60vh;object-fit:contain;border-radius:12px;background:#08323c;display:block}
+ul{list-style:none;margin:0 0 14px;padding:0}li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}li b{flex:none;width:24px;text-align:center}li small{color:var(--mut);display:block;overflow-wrap:anywhere}
+</style></head><body>
+<h1>ניסיון תמונות</h1><p class="mut">דף בדיקה בלבד. בודקים אם תמונה וסרטון מגיעים מהטלפון לתיקייה בגוגל ובחזרה.</p><p id="err" class="bad" role="alert" hidden></p>
+<section id="s-in" hidden><h2>כניסה</h2><p>באפליקציה, בהגדרות, מעתיקים את הקישור האישי ומדביקים כאן.</p><textarea id="link" dir="ltr" aria-label="הקישור האישי" autocomplete="off" spellcheck="false"></textarea><button id="b-in">כניסה</button></section>
+<section id="s-wait" hidden><h2>האלבום עוד לא מחובר</h2><p>מי שמנהל את החבורה צריך לחבר אותו פעם אחת.</p></section>
+<section id="s-keys" hidden><h2>חיבור לגוגל, שלב 1</h2><p>בוחרים יחד את שני הקבצים שהורדת מגוגל. הם נשמרים רק בשרת.</p><button id="b-keys">לבחור את שני הקבצים</button></section>
+<section id="s-link" hidden><h2>חיבור לגוגל, שלב 2</h2><p>מאשרים פעם אחת, עם חשבון גוגל של הטיול. האפליקציה תראה רק קבצים שהיא עצמה העלתה.</p><button id="b-link">לאשר בגוגל</button><div class="row"><button class="q" id="b-rekeys">להחליף את הקבצים</button></div></section>
+<section id="s-up" hidden><h2>העלאה</h2><p>בוחרים כמה שרוצים בבת אחת, תמונות וסרטונים יחד.</p><button id="b-up">לבחור מהגלריה</button><p id="net" class="mut" role="status" style="margin:12px 0 0" hidden></p></section>
+<section id="s-q" hidden><h2>בדרך לגוגל</h2><p id="q-n" class="mut" role="status"></p><div id="q"></div></section>
+<section id="s-all" hidden><h2>בתיקייה</h2><div id="all"></div></section>
+<section id="s-res" hidden><h2>מה נבדק</h2><ul id="res"></ul><button id="b-copy">להעתיק את התוצאות</button></section>
+<input type="file" id="f-keys" accept=".json,application/json" multiple hidden><input type="file" id="f-up" accept="image/*,video/*" multiple hidden>
+<script type="module" src="lab.js"></script></body></html>
