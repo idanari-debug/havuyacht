@@ -32,6 +32,7 @@ try:
         def intro(g):
             g.get_by_text('לעלות לסיפון').click();g.wait_for_timeout(2600)
             if g.get_by_text('דילוג').count():g.get_by_text('דילוג').click();g.wait_for_timeout(500)
+            if g.locator('.pushy').count():g.click('.pushy [data-n]');g.wait_for_timeout(600)
         def tab(g,k):g.click(f'.tabs [data-k={k}]');g.wait_for_timeout(500)
         def sync(g):g.evaluate("document.dispatchEvent(new Event('visibilitychange'))");g.wait_for_timeout(1500)
         z=phone('זר','WRONGCODE123');ok(z.get_by_text('קוד ההזמנה לא נכון').count()>0,'קוד שגוי נדחה')

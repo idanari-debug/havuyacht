@@ -30,12 +30,17 @@ try:
             g=c.new_page();g.on('pageerror',lambda e:er.append(str(e)));g.goto(u+'?live#i='+CODE);g.wait_for_timeout(1500);g.fill('[name=name]',name);g.click('.gcard .btn.pri');g.wait_for_timeout(1300)
             if n:g.get_by_role('button',name='בפעם הראשונה').click();g.wait_for_timeout(1300)
             g.click('#sv');g.wait_for_timeout(1500)
-            if g.get_by_text('דילוג').count():g.get_by_text('דילוג').click();g.wait_for_timeout(500)
+            if g.get_by_text('דילוג').count():g.get_by_text('דילוג').click();g.wait_for_timeout(900)
             return g
         tab=lambda g,k:(g.click(f'.tabs [data-k={k}]'),g.wait_for_timeout(400));push_=lambda g:json.loads(sql("select public.havuyacht_push('take')"))
-        a=phone('עידן',0);c=phone('דני',1)
-        ok('להפעיל התראות' in c.inner_text('#now'),'הצעה להפעיל במסך הבית');c.screenshot(path=out+'/1_home.png');c.get_by_role('button',name='להפעיל התראות').click();c.wait_for_timeout(500);c.screenshot(path=out+'/2_ask.png');c.click('.panel [data-y]');c.wait_for_timeout(1500)
-        ok(sql("select count(*) from havuyacht.push_subs")=='1','הטלפון נרשם');ok([x['title'] for x in push_(c)]==['ההתראות פועלות'],'התראת ניסיון יוצאת מיד');ok('להפעיל התראות' not in c.inner_text('#now'),'וההצעה ירדה')
+        a=phone('עידן',0);a.click('.pushy [data-n]');a.wait_for_timeout(600);c=phone('דני',1)
+        # מיד אחרי הסיור, חזרה פעם ביום, ותזכורת קבועה במסך הבית
+        pn=lambda g:g.locator('.pushy').count();ok(pn(c)==1 and 'נשאר דבר אחד' in c.inner_text('.pushy'),'הבקשה מופיעה מיד אחרי הסיור');c.screenshot(path=out+'/2_ask.png')
+        c.click('.pushy [data-n]');c.wait_for_timeout(700);ok(not pn(c) and 'ההתראות כבויות' in c.inner_text('#now li'),'"אחר כך": נשארת תזכורת ראשונה בבית');c.screenshot(path=out+'/1_home.png')
+        c.reload();c.wait_for_timeout(3000);ok(not pn(c),'לא קופץ שוב באותו יום');c.evaluate("Object.keys(localStorage).filter(k=>/later$/.test(k)).forEach(k=>localStorage.setItem(k,'1'))");c.reload();c.wait_for_timeout(3000);ok(pn(c)==1 and 'עוד כבויות' in c.inner_text('.pushy'),'למחרת קופץ שוב')
+        c.context.unroute('**/functions/v1/**');c.route('**/functions/v1/*-push',lambda r:r.abort());c.click('.pushy [data-y]');c.wait_for_timeout(1200);ok('אפשר לנסות שוב' in c.inner_text('.pushy') and c.locator('.pushy [data-y]:enabled').count()==1,'אין רשת: הודעה וניסיון חוזר');c.screenshot(path=out+'/2_err.png');c.unroute('**/functions/v1/*-push')
+        c.context.route('**/functions/v1/**',lambda r:r.fulfill(content_type='application/json',headers=H,body=json.dumps({'pub':'B'*86+'A'})));c.click('.pushy [data-y]');c.wait_for_timeout(1800);ok('ההתראות פועלות' in c.inner_text('.pushy'),'מסך הצלחה');c.screenshot(path=out+'/2_ok.png');c.click('.pushy [data-n]');c.wait_for_timeout(700)
+        ok(sql("select count(*) from havuyacht.push_subs")=='1','הטלפון נרשם');ok([x['title'] for x in push_(c)]==['ההתראות פועלות'],'התראת ניסיון יוצאת מיד');ok('ההתראות כבויות' not in c.inner_text('#now'),'והתזכורת ירדה')
         c.click('#gear');c.wait_for_timeout(400);c.locator('[data-a=note]').first.scroll_into_view_if_needed();c.screenshot(path=out+'/3_sys.png');c.click('[data-a=note][data-k=new]');c.click('[data-a=note][data-k=quiet]');c.wait_for_timeout(900);ok(json.loads(sql("select notes from havuyacht.members where name='דני'"))=={'new':False,'quiet':False},'המתגים נשמרים בשרת')
         c.reload();c.wait_for_timeout(2500);c.click('#gear');c.wait_for_timeout(500);ok(c.get_attribute('[data-a=note][data-k=new]','aria-pressed')=='false','ונשארים אחרי פתיחה מחדש')
         tab(a,'money');a.click('.dock .btn');a.wait_for_timeout(500);a.fill('[name=s]','300');a.fill('[name=t]','דלק');a.click('[data-n=cur] [data-v=ILS]');a.click('[data-cta]');a.wait_for_timeout(1300);n=push_(c);ok(len(n)==1 and n[0]['title']=='הוצאה חדשה: דלק' and '300 ₪, שולם על ידי עידן'==n[0]['body'],'הוצאה מהאפליקציה מגיעה: '+json.dumps([x['title']+' / '+x['body'] for x in n],ensure_ascii=False));k=n[0]['url']
@@ -47,7 +52,8 @@ try:
         c.goto('about:blank');c.goto(u+'?live#o='+k);c.wait_for_timeout(3000);ok(c.locator('.panel').count()==1 and 'דלק' in c.inner_text('.panel'),'לחיצה כשהיא סגורה: נפתחת על אותה הוצאה');c.keyboard.press('Escape');c.wait_for_timeout(500)
         c.goto('about:blank');c.goto(u+'?live#o=00000000-0000-4000-8000-000000000000');c.wait_for_timeout(3000);ok(c.locator('.tabs').count()==1 and not c.locator('.panel').count(),'פריט שנמחק: נפתח הבית, בלי תקלה')
         m=sql("select id from havuyacht.members where name='דני'");tok=a.evaluate("JSON.parse(localStorage.getItem('havuyacht-live.member')).token");sql("select public.havuyacht_call('cut',:'t',jsonb_build_object('id',:'i'))",t=tok,i=m);c.evaluate("document.dispatchEvent(new Event('visibilitychange'))");c.wait_for_timeout(1500);ok(sql("select count(*) from havuyacht.push_subs")=='0' and c.evaluate("localStorage.getItem('T.on')")is None,'טלפון שנותק מפסיק לקבל, גם בשרת וגם במכשיר')
-        a.evaluate("window.__deny=1");tab(a,'home');a.click('#gear');a.wait_for_timeout(400);a.click('[data-a=pushOn]');a.wait_for_timeout(800);ok('חסומות באייפון' in a.inner_text('#main'),'חסום: הסבר איך פותחים');a.screenshot(path=out+'/5_denied.png')
+        tab(a,'home');a.evaluate("window.__deny=1");a.click('#now [data-a=pushAsk]');a.wait_for_timeout(600);a.click('.pushy [data-y]');a.wait_for_timeout(700);ok('חסומות באייפון' in a.inner_text('.pushy') and a.locator('.stepsl li').count()==4,'סירוב: צעדים לפתיחה');a.screenshot(path=out+'/6_steps.png');a.evaluate("localStorage.setItem('T.perm','granted')");a.click('.pushy [data-n]');a.wait_for_timeout(600);a.click('#gear');a.wait_for_timeout(400);ok('חסומות באייפון' in a.inner_text('#main'),'חסום: הסבר איך פותחים');a.screenshot(path=out+'/5_denied.png')
+        a.reload();a.wait_for_timeout(3500);ok(sql("select count(*) from havuyacht.push_subs")=='1' and not a.locator('.pushy').count() and 'ההתראות כבויות' not in a.inner_text('#now'),'אושר בהגדרות האייפון: נרשם לבד, בלי לשאול שוב')
         ok(not er,'בלי שגיאות '+str(er));b.close()
 finally:
     su(f"{B}/pg_ctl -D {D}/db -m immediate stop");shutil.rmtree(D,ignore_errors=True)

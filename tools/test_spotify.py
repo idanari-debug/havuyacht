@@ -36,6 +36,7 @@ try:
             g=c.new_page();g.on('pageerror',lambda e:er.append(name+': '+str(e)) if "'update'" not in str(e) else None);g.goto(u+'?live');g.wait_for_selector('[name=code]');g.fill('[name=code]','TESTCODE1234');g.fill('[name=name]',name);g.keyboard.press('Enter');g.wait_for_timeout(1500);nw=g.locator('.gcard [data-k^="new|"]');nw.count() and nw.click();g.wait_for_selector('#sv',timeout=30000);g.wait_for_timeout(600)
             g.get_by_text('לעלות לסיפון').click();g.wait_for_timeout(2600)
             if g.get_by_text('דילוג').count():g.get_by_text('דילוג').click();g.wait_for_timeout(500)
+            if g.locator('.pushy').count():g.click('.pushy [data-n]');g.wait_for_timeout(600)
             g.click('.tabs [data-k=music]');g.wait_for_timeout(500);return g
         def song(g,t,a,aid=None):
             g.evaluate("async([t,a,aid])=>{const s=await import('/js/store.js');await s.save({type:'song',title:t,artist:a,aid,tag:'שקיעה',at:new Date().toISOString()})}",[t,a,aid]);g.wait_for_timeout(4500)

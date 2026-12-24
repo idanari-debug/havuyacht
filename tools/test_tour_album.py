@@ -7,7 +7,7 @@ sv,u=C.serve('.')
 with sync_playwright() as p:
     b=C.launch(p);er=[]
     for w,h in((390,844),(375,667)):
-        c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=2,has_touch=True,is_mobile=True,service_workers='block');c.add_init_script("sessionStorage.setItem('havuyacht.quiet','1');localStorage.setItem('havuyacht.tour','1');if(!localStorage.getItem('havuyacht.news'))localStorage.setItem('havuyacht.news','8')")
+        c=b.new_context(viewport={'width':w,'height':h},device_scale_factor=2,has_touch=True,is_mobile=True,service_workers='block');c.add_init_script("sessionStorage.setItem('havuyacht.quiet','1');localStorage.setItem('havuyacht.tour','1');if(!localStorage.getItem('havuyacht.news'))localStorage.setItem('havuyacht.news','9')")
         g=c.new_page();g.on('pageerror',lambda e:er.append(str(e)));g.goto(u);g.wait_for_selector('[name=code]');g.fill('[name=code]','demo');g.fill('[name=name]','בודק');g.keyboard.press('Enter');g.wait_for_selector('#sv',timeout=9000);g.click('#sv');g.wait_for_timeout(4000);g.evaluate("sessionStorage.setItem('havuyacht.quiet','1')");g.reload()
         g.wait_for_selector('#tour',timeout=15000);docs=lambda:g.evaluate("JSON.stringify([...__app.store.S.docs.keys()].sort())");n=docs();s=lambda x:g.screenshot(path=f'{out}/{w}_{x}.png');ok('3 דברים חדשים' in g.inner_text('.tc'),'מה חדש נפתח לבד: האלבום');s('0');nx=lambda t=0:(g.click('.tc [data-n]'),g.wait_for_timeout(t))
         nx(5000);ok(g.locator('.panel .strip').count()==1,'הדגמה: תמונה נפתחת');s('1_view');nx(2500);ok(g.locator('.drail button').count()>2 and not g.locator('.panel').count(),'קפיצה ליום: על שורת הימים');s('2_days');nx(6500);ok(g.locator('.wall [aria-pressed=true]').count()>0,'בחירה של כמה יחד');s('3_pick');nx(1500)
