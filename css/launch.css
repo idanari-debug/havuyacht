@@ -1,0 +1,14 @@
+/* ההמתנה להשקה: היאכטה במקום הקבוע שלה, והים נמשך עד תחתית המסך. ברגע הפתיחה שום דבר לא קופץ, רק הלוח עולה */
+.wharf .view{padding-bottom:0;overflow:hidden;background:linear-gradient(#5dced1,#0C93B0);gap:0}.wharf .hero{overflow:visible;height:min(560px,100dvh - 236px - env(safe-area-inset-bottom))}.wharf .hero canvas{height:100dvh}.wharf:not(.boss) #gear{display:none}
+.dockp{position:absolute!important;inset:auto 0 0;margin:0!important;z-index:2;color:#fff;background:linear-gradient(#0530,#04323fb3 34%,#04323fd9)!important;border-radius:0!important;padding:46px 20px calc(env(safe-area-inset-bottom) + 22px)!important;display:grid;gap:12px!important;justify-items:center;text-align:center;pointer-events:none}.dockp>*{pointer-events:auto}
+.dockp p{margin:0}.dkw{font-size:18px;font-weight:600}.dkw b{font-weight:800}
+.clk{display:flex;direction:ltr;gap:6px;align-items:flex-start;font-weight:800;line-height:1}.clk>span{display:grid;gap:7px;justify-items:center;min-width:84px}.clk b{display:flex;font-size:62px;letter-spacing:-1px;font-variant-numeric:tabular-nums;overflow:hidden;height:62px}.clk b i{font-style:normal;display:block;width:.6em;text-align:center}.clk small{font-size:15px;font-weight:600;color:#fff}.clk>u{text-decoration:none;font-size:44px;opacity:.5;margin-top:4px}
+.dkc{font-size:16px;font-weight:600;min-height:22px}.dkc span{opacity:.8;font-weight:400}
+.dockp .btn{min-height:46px;width:auto;padding:0 26px}
+.seat0{fill:#fff;fill-opacity:.14;stroke:#fff;stroke-width:2;stroke-dasharray:5 6;stroke-linecap:round;opacity:.7}
+#t10{position:absolute;inset:0;z-index:5;display:grid;place-items:center;pointer-events:none;color:#fff;font-weight:800;font-size:min(62vw,300px);line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 6px 40px #04323f99}
+.last .dkw,.last .dkc,.last .dockp .btn{visibility:hidden}.off .dockp,.off #t10{opacity:0;transition:opacity .4s}
+#backs{position:fixed;z-index:6;inset-inline:0;margin:auto;width:max-content;bottom:calc(env(safe-area-inset-bottom) + 76px);background:#FFC54A;color:#3A2600;font-weight:800;font-size:15px;border-radius:99px;min-height:44px;padding:0 20px;box-shadow:0 4px 16px #0004}.in-tour #backs,.has-sheet #backs{display:none}
+@media (max-height:700px){.dockp{padding-top:30px!important;gap:8px!important;padding-bottom:calc(env(safe-area-inset-bottom) + 14px)!important}.clk b{font-size:50px;height:50px}.clk>u{font-size:36px}.clk>span{min-width:70px}.wharf .hero{height:calc(100dvh - 190px)}}
+body:has(.wharf) #toast{bottom:calc(env(safe-area-inset-bottom) + 262px)}
+.off #boat{position:absolute}

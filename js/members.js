@@ -7,7 +7,7 @@ import { inviteLink } from './gate.js';
 import { $, esc, ltr, toast, sheet, closeSheet, confirmSheet } from './ui.js';
 // הקוד מגיע מהשרת, רק למי שמנהל. אין מה להקליד ואין מה לזכור
 const link = async renew => (await api.manage('invite', { new: !!renew })).code;
-export const inviteText = c => `עולים לסיפון! האפליקציה של הטיול ליוון מוכנה: כסף, ציוד, שירים וסרטונים במקום אחד.\n\n${inviteLink(c)}\n\n1. פותחים את הקישור בספארי\n2. לוחצים על שיתוף, ואז על הוספה למסך הבית\n3. פותחים מהסמל החדש וכותבים שם\n\nהאפליקציה ביקשה הזמנה? מעתיקים את כל ההודעה הזאת ומדביקים שם.`;
+export const inviteText = c => `עולים ל־Havuyacht, אפליקציית היאכטה של החבו.\n\n${inviteLink(c)}\n\n1. פותחים את הקישור בספארי\n2. שלושת הקווים ליד הכתובת, ואז שיתוף\n3. הצגת עוד, ואז הוספה למסך הבית, והוסף\n4. פותחים מהסמל החדש וכותבים שם\n\nהאפליקציה ביקשה הזמנה? מעתיקים את כל ההודעה הזאת ומדביקים שם.`;
 let X = null; export const setup = x => { X = x; };
 const go = async (a, b, ok) => { try { await api.manage(a, b); await store.sync(); toast(ok); X.render(true); return true; } catch (e) { toast(e.message); return false; } };
 // מי שהצטרף ועוד לא אמרתי שהוא מוכר. כאן תופסים חשבון כפול מיד

@@ -37,14 +37,14 @@ function fall(tl, a, t, i, note) {
 export async function intro(root, hero, sea) {
   const q = s => hero.querySelector(s), view = hero.parentElement, sheet = view.querySelector('.sheetish'), tabs = root.querySelector('.tabs'), box = q('#boat'), cnt = q('.cnt'), lg = q('.logo'), days = q('.days'), gear = q('#gear');
   if (calm() || !lg || !box) return;
-  const base = hero.clientHeight, H = innerHeight, trash = []; hold(1); root.classList.add('intro'); if (sea) sea.frame(base);
+  const dock = root.classList.contains('wharf'), base = hero.clientHeight, H = innerHeight, trash = []; hold(1); root.classList.add('intro'); if (sea) sea.frame(base);
   const a = lg.getBoundingClientRect(), k = Math.min(innerWidth * .56, 250) / a.width, c = { x: innerWidth / 2 - a.left - a.width / 2, y: H * .42 - a.top - a.height / 2 };
   const people = [...box.querySelectorAll('.crew .prs')], floats = [...box.querySelectorAll('.float>svg')].filter(s => s.querySelector('.prs'));
   // כל שורה בלוגו נחשפת מתוך קו המים שלה
   const every = [...people, ...floats.map(x => x.querySelector('.prs'))], seq = order(plan(every), people[0]); const rows = [...lg.querySelectorAll(':scope>g')], VW = lg.viewBox.baseVal.width; rows.forEach((g, i) => { const cp = document.createElementNS(NS, 'clipPath'), r = document.createElementNS(NS, 'rect'), id = 'in' + i; cp.id = id; for (const [n, v] of Object.entries({ x: -20, y: -3, width: VW * 1.4, height: 105.5 })) r.setAttribute(n, v); cp.append(r); lg.prepend(cp); g.setAttribute('clip-path', `url(#${id})`); trash.push(cp); });
   const letters = rows.map(g => [...g.children]), isSail = g => g.querySelectorAll('.f').length === 2;
   const move = { y: H }, was = freeze([...people, ...people.flatMap(parts), ...floats]), tl = gsap.timeline({ paused: true });
-  gsap.set(cnt, { x: c.x, y: c.y, scale: k, transformOrigin: `${a.width / 2}px ${a.height / 2}px` }); gsap.set([days, gear], { opacity: 0 }); gsap.set([sheet, tabs], { y: H * .6 }); gsap.set([...people, ...floats], { opacity: 0 });
+  gsap.set(cnt, { x: c.x, y: c.y, scale: k, transformOrigin: `${a.width / 2}px ${a.height / 2}px` }); gsap.set([days, gear], { opacity: 0 }); gsap.set([sheet, tabs].filter(Boolean), { y: H * .6 }); gsap.set([...people, ...floats], { opacity: 0 });
   const ride = () => { const y = move.y; box.style.transform = `translate(${y * AX}px,${y}px)`; if (sea) { sea.rise(y); const d = y * 1.15; sea.flow(d * AX, -d); sea.foam(Math.min(1, y / 190)); } }; ride();
   // 1. המפרשים נפרשים מהבסיס למעלה, והאותיות עולות אחריהם מקו המים
   tl.call(() => { S.sail(1, .9); S.wash(2.4, .3); }, null, .06);
@@ -59,12 +59,12 @@ export async function intro(root, hero, sea) {
     tl.fromTo(w, { scale: Math.min(1.7, a.k), rotation: 10, opacity: 0 }, { scale: 1, rotation: 0, duration: D, ease: 'power2.in' }, t).to(w, { opacity: 1, duration: .12, ease: 'none' }, t).to(w, { scale: .94, duration: .1, ease: 'power2.out' }, last).to(w, { scale: 1, duration: .55, ease: 'sine.inOut' }, last + .1).call(() => { if (sea) sea.drop(x, y, 1.5); S.splash(); S.note(note, 0, .8); }, null, last); });
   if (people.length) tl.call(() => { if (sea) { const b = hero.getBoundingClientRect(); sea.drop(b.width / 2, base * .52, 1.1); } S.bell(.8, .1); }, null, last);
   // 4. הלוח והתפריט עולים עם הנחיתה האחרונה
-  const end = Math.max(2.5, last - .42); tl.call(() => root.classList.add('up'), null, end).to(tabs, { y: 0, duration: .5, ease: 'power3.out' }, end).to(sheet, { y: 0, duration: .62, ease: 'power3.out' }, end + .03);
+  const end = Math.max(2.5, last - .42); tl.call(() => root.classList.add('up'), null, end); if (tabs) tl.to(tabs, { y: 0, duration: .5, ease: 'power3.out' }, end); tl.to(sheet, { y: 0, duration: .62, ease: 'power3.out' }, end + .03);
   const skip = () => tl.timeScale(5); addEventListener('pointerdown', skip, { once: true });
   try { await new Promise(ok => { tl.eventCallback('onComplete', ok); setTimeout(ok, 7000); tl.play(); }); }
   finally {
     removeEventListener('pointerdown', skip); tl.progress(1, true).kill(); trash.forEach(e => e.remove()); rows.forEach(g => g.removeAttribute('clip-path')); lg.querySelectorAll('[style],[data-svg-origin]').forEach(e => { if (e === lg) return; e.removeAttribute('style'); e.removeAttribute('data-svg-origin'); delete e._gsap; if (e.parentElement.parentElement !== lg) e.removeAttribute('transform'); });
-    thaw(was); gsap.set([cnt, box, sheet, tabs, days, gear], { clearProps: 'all' }); root.classList.remove('intro', 'up'); if (sea) { sea.rise(0); sea.flow(0, 0); sea.foam(0); sea.frame(0); } hold(-1);
+    thaw(was); gsap.set([cnt, box, sheet, tabs, days, gear].filter(Boolean), { clearProps: 'all' }); root.classList.remove('intro', 'up'); if (sea) { sea.rise(0); sea.flow(0, 0); sea.foam(0); sea.frame(dock ? base : 0); } hold(-1);
   }
 }
 // מישהו הצטרף כשהאפליקציה פתוחה: נופל לסיפון כמו בפתיחה, והסירה מגיבה
@@ -72,4 +72,9 @@ export function land(hero, ids) {
   if (!ids.length || calm()) return; const box = hero.querySelector('#boat'), all = [...box.querySelectorAll('.prs')], list = plan(all).filter(a => ids.includes(a.g.dataset.k)); if (!list.length) return; const seated = plan(all).filter(a => !ids.includes(a.g.dataset.k)); seated.forEach(a => { a.k = 1; }); fit([...seated, ...list], .4);
   hold(1); const was = freeze(list.flatMap(a => [a.g, ...parts(a.g)])), tl = gsap.timeline(); list.forEach((a, i) => { const e = fall(tl, a, .15 + i * .4, i, all.indexOf(a.g)); tl.to(box, { scale: .988, duration: .07 }, e).to(box, { scale: 1, duration: .24 }, e + .07); });
   tl.eventCallback('onComplete', () => { tl.kill(); thaw(was); gsap.set(box, { clearProps: 'transform' }); hold(-1); });
+}
+// רגע ההשקה: היאכטה יוצאת קדימה מתוך המסך, באותו כיוון שבו הפתיחה מכניסה אותה חזרה
+export async function sail(hero, sea) {
+  const box = hero.querySelector('#boat'); if (calm() || !box) return; hold(1); const H = innerHeight, m = { y: 0 };
+  try { S.sail(1, 1); S.wash(2.4, .2); S.bell(1, .05); await new Promise(ok => { gsap.to(m, { y: -H * 1.05, duration: 1.7, ease: 'power2.in', onComplete: ok, onUpdate() { const y = m.y; box.style.transform = `translate(${y * AX}px,${y}px)`; if (sea) { sea.rise(y); const d = y * 1.15; sea.flow(d * AX, -d); sea.foam(Math.min(1, -y / 160)); } } }); setTimeout(ok, 2600); }); } finally { hold(-1); }
 }

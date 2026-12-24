@@ -12,7 +12,8 @@ import * as music from './music.js';
 import * as spot from './spotify.js';
 import { createPlayer, still, fit } from './player.js';
 import { logo } from './logo.js';
-import { intro, land } from './intro.js';
+import { intro, land, sail } from './intro.js';
+import * as LN from './launch.js';
 import { resolve } from './resolve.js';
 import { figure } from './people.js';
 import { $, esc, icon, toast, sheet, closeSheet, sheetOpen, confirmSheet, dropSheet, saveFile, pickFile, ltr } from './ui.js';
@@ -27,7 +28,7 @@ import * as push from './push.js';
 import * as safe from './safe.js';
 import * as alb from './album.js';
 const S = store.S, root = $('#root'), START = '2027-06-12', DEMO = CONFIG.mode === 'demo';
-let screen = 'boot', tab = 'home', err = '', wait = false, dirty = false, ver = '', shown = '', invite = DEMO ? 'DEMO' : '', first = false, touring = false;
+let screen = 'boot', tab = 'home', err = '', wait = false, dirty = false, ver = '', shown = '', invite = DEMO ? 'DEMO' : '', first = false, touring = false, dock = false, behind = false, opening = false;
 // הסיור: בזמן שהוא פתוח המסכים מציגים חבורה לדוגמה, והשמירות נשארות בתוכה (store.stage)
 let SM = null; const jobs = new Set();
 const F = { lf: { gear: 'all', task: 'all', shop: 'all' }, lists: 'gear', feed: 'all' }, vids = new Map(), EURO = 39000;
@@ -148,12 +149,14 @@ const days = () => { const d = M.daysTo(START), n = 1 - d, [a, b] = d > 1 ? [ltr
 const NT = [['me', 'מה שנוגע אליי', 'הצעה אישית, הצבעה, תגובה למה שהוספתי. מיד'], ['money', 'כסף', 'הוצאה או העברה שאני חלק ממנה. מיד'], ['new', 'דברים חדשים', 'שירים, סרטונים ורשימות. יחד, אחרי חצי שעה'], ['quiet', 'שקט בלילה', 'מ־23:00 עד 8:00 שום דבר לא מצלצל, והכל מגיע בבוקר']];
 // בקשת ההתראות: מיד אחרי הסיור הראשון, ואחר כך פעם ביום עד שמפעילים (דנדול, 24.12.2026: קריטי, לדחוף להפעיל)
 // קודם מסך שלנו ורק אחריו החלון של האייפון: מי שמסרב שם נחסם, ואפשר לפתוח רק מההגדרות
+const PEEK0 = [['מישהו חדש על הסיפון', 'עכשיו'], ['עוד 10 דקות', 'כדאי להיות ליד הטלפון'], ['זה נפתח', '']];
 const PEEK = [['הוצאה חדשה: דלק', 'חלקך 100 ₪'], ['הצעה אישית', 'פותחן יין. לקחת על עצמך?'], ['הצבעה מחכה לך', 'איפה עוגנים בלילה הראשון?']];
 const pushSteps = `<h2>ההתראות חסומות באייפון</h2><p class="mut">פותחים אותן פעם אחת, וזה נשאר.</p><ol class="stepsl"><li>פותחים את <b>הגדרות</b> של האייפון</li><li>נוגעים ב<b>עדכונים</b> (בחלק מהגרסאות: <b>התראות</b>)</li><li>בוחרים ברשימה את <b dir="ltr">Havuyacht</b></li><li>מדליקים את המתג הראשון וחוזרים לכאן</li></ol><button class="btn pri" data-n>הבנתי</button>`;
 function askPush(now) {
+  const wt = dock;
   const later = () => kv.set('later', Date.now() + 72e6);
-  sheet(push.state() === 'denied' ? pushSteps : `<div class="peek" aria-hidden="true">${PEEK.map(([a, b]) => `<div><img src="icons/icon-180.png" alt=""><span><b>${a}</b><small>${b}</small></span></div>`).join('')}</div>
-    <h2>${now ? 'נשאר דבר אחד: להפעיל התראות' : 'ההתראות עוד כבויות'}</h2><p class="mut">כשמישהו רושם הוצאה, פותח הצבעה או מציע לך משהו, זה מגיע ישר לטלפון. בלי התראות זה יתגלה רק בכניסה הבאה. שירים וסרטונים מגיעים יחד, ובלילה שקט.</p>
+  sheet(push.state() === 'denied' ? pushSteps : `<div class="peek" aria-hidden="true">${(wt ? PEEK0 : PEEK).map(([a, b]) => `<div><img src="icons/icon-180.png" alt=""><span><b>${a}</b><small>${b}</small></span></div>`).join('')}</div>
+    <h2>${wt ? 'שנצלצל כשזה נפתח?' : now ? 'נשאר דבר אחד: להפעיל התראות' : 'ההתראות עוד כבויות'}</h2><p class="mut">${wt ? 'המקום שלך על היאכטה שמור. מפעילים התראות עכשיו, והטלפון יצלצל כשמישהו עולה לסיפון, רגע לפני, וברגע עצמו.' : 'כשמישהו רושם הוצאה, פותח הצבעה או מציע לך משהו, זה מגיע ישר לטלפון. בלי התראות זה יתגלה רק בכניסה הבאה. שירים וסרטונים מגיעים יחד, ובלילה שקט.'}</p>
     <button class="btn pri" data-y>להפעיל התראות</button><p class="hint" role="status">עכשיו ייפתח חלון של האייפון. מאשרים, וזהו.</p><button class="tskip" data-n>אחר כך</button>`, p => {
     p.classList.add('pushy'); if (!calm()) p.querySelectorAll('.peek>div').forEach((e, i) => play(e, [{ opacity: 0, transform: 'translateY(-26px) scale(.94)' }, { opacity: 1, transform: 'none' }], { ms: 420, ease: 'spring', delay: 350 + i * 420, fill: 'backwards' }));
     p.onclick = async e => {
@@ -161,13 +164,13 @@ function askPush(now) {
       const w = push.on(true), h = $('.hint', p); b.disabled = true; b.textContent = 'רגע...'; let yes = false;   // הקריאה לפני כל המתנה, אחרת האייפון לא מציג את החלון
       try { yes = await w; } catch (x) { h.textContent = x.message + '. אפשר לנסות שוב.'; h.classList.add('err'); }
       if (!p.isConnected) return render(true);
-      if (yes) p.innerHTML = `<div class="okb">${icon('check')}</div><h2>ההתראות פועלות</h2><p class="mut">התראת ניסיון בדרך לטלפון. בהגדרות אפשר לבחור על מה לקבל.</p><button class="btn pri" data-n>להיכנס לאפליקציה</button>`;
+      if (yes) p.innerHTML = `<div class="okb">${icon('check')}</div><h2>ההתראות פועלות</h2><p class="mut">התראת ניסיון בדרך לטלפון. ${wt ? 'מכאן רק מחכים.' : 'בהגדרות אפשר לבחור על מה לקבל.'}</p><button class="btn pri" data-n>${wt ? 'חזרה ליאכטה' : 'להיכנס לאפליקציה'}</button>`;
       else if (push.state() === 'denied') p.innerHTML = pushSteps; else { b.disabled = false; b.textContent = 'להפעיל התראות'; }
     };
   }, () => { if (/ask|denied/.test(push.state())) later(); render(true); });
 }
 // now: מיד אחרי הסיור. אחרת לכל היותר פעם ביום, ולא כשנכנסו מהתראה או באמצע משהו
-const nudge = now => { if (DEMO || screen !== 'main' || touring || sheetOpen() || push.wanted || push.given() || !/ask|denied/.test(push.state()) || !now && +kv.get('later') > Date.now()) return; askPush(now); };
+const nudge = now => { if (DEMO || dock || screen !== 'main' || touring || sheetOpen() || push.wanted || push.given() || !/ask|denied/.test(push.state()) || !now && +kv.get('later') > Date.now()) return; askPush(now); };
 function notesBox() {
   const t = push.state(), say = x => `<h2>התראות</h2><p class="mut" data-a="note">${x}</p>`; if (t === 'demo') return say('בדגם אין התראות. באפליקציה האמיתית מפעילים אותן כאן.'); if (t === 'symbol') return say('ההתראות פועלות רק כשנכנסים מהסמל במסך הבית.'); if (t === 'none') return say('הטלפון הזה לא תומך בהתראות. באייפון צריך מערכת 16.4 ומעלה.');
   if (t === 'denied') return say('ההתראות חסומות באייפון. פותחים את ההגדרות של האייפון, התראות, Havuyacht, ומאשרים.'); if (t !== 'on') return `<h2>התראות</h2><button class="btn pri" data-a="pushOn" data-k="">להפעיל התראות</button>`;
@@ -176,6 +179,7 @@ function notesBox() {
 // לחיצה על התראה פותחת את הפריט עצמו
 const PLACE = { exp: 'money', pay: 'money', gear: 'lists', task: 'lists', shop: 'lists', song: 'music', reel: 'feed', poll: 'polls', photo: 'album', ask: 'docs' };
 async function openWanted() {
+  if (dock && push.wanted) { const k = push.took(); if (k === 'crew' && api.admin) A.behind(k); return; }
   if (screen !== 'main' || touring || !push.wanted) return; const k = push.took(), go = async () => { await closeSheet(); };
   if (/^(home|money|sys|crew|lists|music|album)$/.test(k)) { await go(); return A.tab(k === 'crew' && !api.admin ? 'home' : k); }
   await go(); if (!store.get(k)) await store.sync(); const g = store.get(k); if (!g && await alb.want(k)) return; if (!g || !PLACE[g.type]) return A.tab('home');
@@ -184,6 +188,7 @@ async function openWanted() {
 }
 const V = {
   home() {
+    if (dock) return dockHtml();
     const t = todo();
     return `<section class="hero" id="hero"></section>
     <section class="sheetish">${state()}<div id="now"><h2>מה מחכה לך</h2>${t.length ? `<ul class="rows">${t.map(x => `<li class="it ${x.offer ? 'ofr' : ''} ${x.hot ? 'hotn' : ''}"><button class="bodyb" data-a="${x.a}" data-k="${x.k}"><b>${x.t}</b><small>${x.s}</small></button>${x.offer ? `<span class="yn"><button class="btn pri sm" data-a="offerYes" data-k="${x.offer}">עליי</button><button class="btn sm" data-a="offerNo" data-k="${x.offer}">לא הפעם</button></span>` : x.btn ? `<button class="btn pri sm" data-a="${x.btn[0]}" data-k="${x.btn[1]}">${x.btn[2]}</button>` : `<span class="lead">${ic(x.i)}</span>`}</li>`).join('')}</ul>` : '<p class="calm">הכל סגור. אין משהו שמחכה לך.</p>'}</div>
@@ -249,16 +254,17 @@ const V = {
 };
 // הסירה נבנית פעם אחת בלבד, ונשארת אותו אובייקט בכל חיי האפליקציה. רק המספר והאנשים מתעדכנים בתוכה
 let hero = null, gateSea = null, aboard = null;
-const onDeck = () => { const m = here(); return [...m.filter(x => x.id === me()), ...m.filter(x => x.id !== me())].map(p => ({ id: p.id, look: p.look, label: esc(p.name) })); };
-function fillHero() { const h = logo(116) + days(), c = $('.cnt', hero); if (c._h !== h) { c._h = h; c.innerHTML = h; } const d = onDeck(), was = aboard; crew($('#boat', hero), d); aboard = new Set(d.map(p => p.id)); if (was && !moving() && !SM) land(hero, d.filter(p => !was.has(p.id)).map(p => p.id)); }
+const onDeck = () => { const up = new Set(L('me').map(x => x.by)), m = here().filter(x => !dock || up.has(x.id)); return [...m.filter(x => x.id === me()), ...m.filter(x => x.id !== me())].map(p => ({ id: p.id, look: p.look, label: esc(p.name) })); };
+function fillHero() {
+  if (dock) return fillDock(); const h = logo(116) + days(), c = $('.cnt', hero); if (c._h !== h) { c._h = h; c.innerHTML = h; } const d = onDeck(), was = aboard; crew($('#boat', hero), d); aboard = new Set(d.map(p => p.id)); if (was && !moving() && !SM) land(hero, d.filter(p => !was.has(p.id)).map(p => p.id)); }
 function mountHero(slot) {
   if (!hero) { hero = document.createElement('section'); hero.className = 'hero'; hero.id = 'hero'; hero.innerHTML = `<canvas id="sea"></canvas><button class="ib" id="gear" data-a="tab" data-k="sys" aria-label="הגדרות">${ic('set')}</button><div class="cnt"></div>${boat(onDeck())}`; slot.replaceWith(hero); waters = sea($('canvas', hero), { hull: 1, at: clock }); } else slot.replaceWith(hero);
-  fillHero(); if (waters) waters.wake();
+  fillHero(); if (waters) { waters.frame(dock ? hero.clientHeight : 0); waters.wake(); } if (dock) tickDock(1);
 }
 function render(force) {
   if (!force && busy()) { dirty = true; const n = $('#fresh'); if (n && player && player.playing() && L('reel').length > reelsShown) n.hidden = false; return; } dirty = false; reelsShown = L('reel').length; if (screen === 'boot') return;
-  alb.bar(); const main = screen === 'main', h = main ? `<main class="view v-${tab} ${tab === 'feed' && F.fv === 'grid' ? 'gr' : ''}" id="main">${V[tab]()}</main>${nav()}` : gate(), home = main && tab === 'home', same = root.dataset.tab === tab;
-  if (home && same && hero && hero.isConnected) { fillHero(); if (h === shown) return; shown = h; const t = document.createElement('template'); t.innerHTML = h; $('.sheetish', root).replaceWith($('.sheetish', t.content)); return; }
+  alb.bar(); root.classList.toggle('wharf', dock); root.classList.toggle('boss', dock && !!api.admin); behindBar(); const main = screen === 'main', h = main && dock ? `<main class="view v-home" id="main">${V.home()}</main>` : main ? `<main class="view v-${tab} ${tab === 'feed' && F.fv === 'grid' ? 'gr' : ''}" id="main">${V[tab]()}</main>${nav()}` : gate(), home = main && tab === 'home', same = root.dataset.tab === tab;
+  if (home && same && hero && hero.isConnected) { fillHero(); if (h === shown) return; shown = h; const t = document.createElement('template'); t.innerHTML = h; $('.sheetish', root).replaceWith($('.sheetish', t.content)); if (dock) tickDock(1); return; }
   if (h === shown) return; const old = $('.view'), y0 = old ? old.scrollTop : 0, y = same ? y0 : 0, from = root.dataset.tab, wv = $('.tabs .wv'), x0 = wv ? wv.getBoundingClientRect().left : null, was = shown && main && from && old; shown = h; root.innerHTML = h; root.dataset.tab = main ? tab : ''; if (home) mountHero($('#hero')); fit(root); label(); alb.hydrate(root);
   const v = $('.view'); if (v) { v.scrollTop = y; if (!same && was && !touring) { travel(root, old, y0, v, from, tab); glide(root, x0); } else if (!same) play(home ? $('.sheetish', v) : v, [{ opacity: 0 }, { opacity: 1 }], { ms: T.view }); }
   if (gateSea) { gateSea.stop(); gateSea = null; } if (!main && $('#sea')) gateSea = sea($('#sea'), { hull: 0, at: clock });
@@ -417,8 +423,11 @@ const guest = () => { const from = tab, keep = { ...F, lf: { ...F.lf } }, p = pe
   async end(part) { await Promise.race([Promise.allSettled([...jobs]), new Promise(r => setTimeout(r, 2500))]); jobs.clear(); dropSheet(); touring = false; SM = null; aboard = null; alb.leave(); Object.assign(F, keep); tab = part ? from : 'home'; if (tab === 'feed') F.fv = 'grid'; shown = ''; store.stage(null); render(true); const v = $('.view'); if (part && v) v.scrollTop = y; }
 }; };
 // בלי כלום: הסיור המלא. מזהה של שלב: רק השלב הזה, על המסך שלו
+// מי עוד לא קיבל את התדריך של ההשקה: מי שהיה בפנים לפניה, מי שחיכה על היאכטה, ובשלושת הימים הראשונים כל מי שנכנס. אחר כך חזרה מטלפון חדש לא פותחת אותו שוב
+const owed = () => { const t = kv.get('tour'); return t !== '2' && (DEMO ? !t : t === '1' || kv.get('wait') === '1' || LN.left() > -2592e5); };
 async function tour(k, whole) {
-  if (!k) { kv.set('tour', 1); kv.set('news', NEWS[0].v); return walk(guest()); } if (whole) return walk(guest(), k);
+  // 2: התדריך של ההשקה. נרשם רק בסוף, ולכן מי שסגר באמצע יקבל אותו שוב
+  if (!k) { await walk(guest()); kv.set('tour', 2); kv.set('news', NEWS[0].v); return; } if (whole) return walk(guest(), k);
   const c = chapters().find(c => c.steps.some(x => x.id === k)); if (!c) return; const x = c.steps.find(q => q.id === k); return walk(guest(), [{ ...x, k: c.k, h: x.t, d: x.d, full: 1 }]);
 }
 // מקום אחד: מה זה, איפה זה, להראות על המסך, וכל מה שאפשר לעשות בו
@@ -457,7 +466,7 @@ function spotSheet() {
 const A = {
   gate: k => D.act(k), ...crewRoom.acts, ...alb.acts, albUndel: k => alb.undel(k).then(() => render(true)),
   sfx() { snd.set(!snd.isOn()); render(true); }, async replay() { tab = 'home'; render(true); $('.view').scrollTop = 0; await new Promise(r => setTimeout(r, 520)); await intro(root, hero, waters); },
-  tab(k) { music.stop(); if (tab === 'album') alb.leave(); if (k === 'album') alb.sync(); if (k !== tab) snd.place(k); else snd.S.tap(); if (k === 'feed') { F.fv = 'grid'; gridY = 0; } tab = k; render(true); }, goto(k) { const [t, f] = two(k); snd.place(t); tab = t; F.lists = f; render(true); }, soon(k) { toast(k); }, async move() { try { await navigator.clipboard.writeText(api.moveLink()); toast('הועתק. לשמור במקום פרטי ולא לשלוח לאף אחד'); } catch (e) { toast('ההעתקה לא הצליחה'); } },
+  tab(k) { if (dock) return A.behind(k); music.stop(); if (tab === 'album') alb.leave(); if (k === 'album') alb.sync(); if (k !== tab) snd.place(k); else snd.S.tap(); if (k === 'feed') { F.fv = 'grid'; gridY = 0; } tab = k; render(true); }, goto(k) { const [t, f] = two(k); snd.place(t); tab = t; F.lists = f; render(true); }, soon(k) { toast(k); }, async move() { try { await navigator.clipboard.writeText(api.moveLink()); toast('הועתק. לשמור במקום פרטי ולא לשלוח לאף אחד'); } catch (e) { toast('ההעתקה לא הצליחה'); } },
   pick(k, b) { const [a, v] = two(k); F[a] = v; render(true); const n = root.querySelector(`[data-a=pick][data-k="${k}"]`); if (b && n && !n.closest('.fcat')) play(n, [{ transform: 'scale(.88)' }, { transform: 'none' }], { ease: 'spring' }); },
   filt(k) { const [l, v] = two(k); if (F.lf[l] === v) return; F.lf[l] = v; render(true); play($('#list'), [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { ms: T.view }); pop(root.querySelector(`[data-chip="${v}"] em`)); const c = root.querySelector(`[data-chip="${v}"]`); c.scrollIntoView({ inline: 'center', block: 'nearest' }); },
   edit(k) { if (EDIT[k]) return EDIT[k](); const g = store.get(k); EDIT[g.type](k); }, look() { look(); }, tour() { tour(); }, help(k) { topic(k); }, news() { news(NEWS); },
@@ -493,7 +502,7 @@ const A = {
   plist(a, manual) { if (a === 'spotify' && music.canSearch() && manual !== true) return spotSheet(); const P = PL[a], url = plLink(a), draw = p => { $('#pm', p).innerHTML = plBody(a, `לחיצה על השיר פותחת אותו ב${P.n}. מוסיפים שם לפלייליסט, חוזרים ולוחצים "הוספתי".`); };
     if (!url) return form(`הפלייליסט ב${P.n}`, `<p class="mut">עושים את זה פעם אחת, ומאותו רגע הוא נפתח מכאן לכולם.</p><ol class="how3"><li>פותחים ב${P.n} פלייליסט משותף</li><li>מעתיקים את הקישור שלו</li><li>מדביקים אותו כאן</li></ol>` + inp('u', 'הקישור לפלייליסט', '', 'required inputmode="url" dir="ltr"'), 'לחבר', async f => { const u = f.get('u').trim(); if (!P.re.test(u)) return `זה לא קישור של ${P.n}`; await add({ type: 'plist', app: a, url: u }); toast('הפלייליסט מחובר'); });
     sheet(`<h2>הפלייליסט ב${P.n}</h2><a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener noreferrer">לפתוח את הפלייליסט</a><div id="pm"></div>`, p => { draw(p); $('#pm', p).onclick = async e => { const b = e.target.closest('[data-in]'); if (!b) return; b.disabled = true; await add({ type: 'inpl', of: b.dataset.in, app: a }); draw(p); }; }); },
-  person(k) { const gi = [...document.querySelectorAll('#boat .prs')], me0 = gi.find(e => e.dataset.k === k); if (tab === 'home' && me0) { snd.S.note(Math.max(0, gi.indexOf(me0))); hop(me0); } const p = person(k), c = L('claim').filter(x => x.by === k).map(x => [store.get(x.of), x]).filter(x => x[0]); sheet(`<div class="pp">${face(p.look, 84)}<h2>${esc(p.name)}</h2></div>${k === me() ? '<button class="btn pri" data-l>לשנות את הדמות</button>' : ''}<p class="mut">${((a, b) => `${a === 1 ? 'שיר אחד' : ltr(a) + ' שירים'}, ${b === 1 ? 'סרטון אחד' : ltr(b) + ' סרטונים'}`)(L('song').filter(x => x.by === k).length, L('reel').filter(x => x.by === k).length)}</p><ul class="rows">${c.map(([g, x]) => `<li class="it"><span class="bodyb"><b>${esc(g.title)}</b><small>${x.st === 'done' ? 'סגור' : 'בטיפול'}</small></span></li>`).join('') || '<li class="it"><span class="bodyb">עוד אין כלום ברשימה</span></li>'}</ul>`, q => { const b = $('[data-l]', q); if (b) b.onclick = async () => { await closeSheet(); look(); }; }); },
+  person(k) { if (dock) return dockTap(k); const gi = [...document.querySelectorAll('#boat .prs')], me0 = gi.find(e => e.dataset.k === k); if (tab === 'home' && me0) { snd.S.note(Math.max(0, gi.indexOf(me0))); hop(me0); } const p = person(k), c = L('claim').filter(x => x.by === k).map(x => [store.get(x.of), x]).filter(x => x[0]); sheet(`<div class="pp">${face(p.look, 84)}<h2>${esc(p.name)}</h2></div>${k === me() ? '<button class="btn pri" data-l>לשנות את הדמות</button>' : ''}<p class="mut">${((a, b) => `${a === 1 ? 'שיר אחד' : ltr(a) + ' שירים'}, ${b === 1 ? 'סרטון אחד' : ltr(b) + ' סרטונים'}`)(L('song').filter(x => x.by === k).length, L('reel').filter(x => x.by === k).length)}</p><ul class="rows">${c.map(([g, x]) => `<li class="it"><span class="bodyb"><b>${esc(g.title)}</b><small>${x.st === 'done' ? 'סגור' : 'בטיפול'}</small></span></li>`).join('') || '<li class="it"><span class="bodyb">עוד אין כלום ברשימה</span></li>'}</ul>`, q => { const b = $('[data-l]', q); if (b) b.onclick = async () => { await closeSheet(); look(); }; }); },
   async paid(k) { const [from, to, eur] = two(k);
     // שני הצדדים סימנו את אותה העברה: שואלים לפני שרושמים אותה פעמיים
     if (!SM && S.online) await Promise.race([store.sync(), new Promise(r => setTimeout(r, 1500))]); const twin = L('pay').find(x => x.from === from && x.to === to && x.by !== me() && Math.abs(baseP(x).eur - eur) < 100 && Date.now() - new Date(x.at) < 1728e5);
@@ -534,19 +543,64 @@ const toLive = hash => { try { localStorage.setItem('havuyacht.srv', '1'); } cat
 root.addEventListener('input', async e => { if (!DEMO) { if (e.target.name === 'code' && /#[mi]=/.test(e.target.value)) D.take(e.target.value); return; } const inv = e.target.name === 'code' && D.read(e.target.value); if (inv && inv.code && /#i=/.test(e.target.value)) return toLive('i=' + encodeURIComponent(inv.code)); const m = e.target.name === 'code' && e.target.value.match(/#m=([\w+/=%-]+)/); if (!m || wait) return; if (DEMO) return toLive('m=' + m[1]); if (!api.acceptMove) return; wait = true; e.target.value = ''; e.target.blur(); try { await api.acceptMove(decodeURIComponent(m[1])); wait = false; err = ''; await enter(); } catch (x) { wait = false; err = 'הקישור האישי לא תקף'; render(true); } });
 root.addEventListener('submit', async e => { e.preventDefault(); if (!DEMO) { if (e.target.dataset.form === 'join') D.submit(e.target); return; } if (wait) return; const f = new FormData(e.target), code = String(f.get('code') || '').trim(); if (DEMO && e.target.dataset.form === 'join' && /^[A-Z0-9]{12}$/i.test(code)) return toLive('i=' + encodeURIComponent(code)); document.activeElement.blur(); wait = true; err = ''; const b = $('button.pri', e.target); b.disabled = true; try { await api.join(f.get('code'), f.get('name')); wait = false; first = true; await enter(); } catch (x) { wait = false; err = x.message; const vals = [f.get('code'), f.get('name')]; render(true); const g = $('[data-form=join]', root); if (g) [g.elements.code.value, g.elements.name.value] = vals; } });
 
+// ---------- ההמתנה להשקה (js/launch.js, css/launch.css) ----------
+// dock: נעול, רואים רק את היאכטה. מי שמנהל יכול להיכנס מאחורי הקלעים, כי רק אצלו מאשרים חזרה לחשבון ומאחדים כפולים
+const away = () => here().filter(m => !L('me').some(x => x.by === m.id));
+const dockHtml = () => { const n = onDeck().length, w = away().filter(m => m.id !== me()).map(m => esc(m.name)), [d, h] = LN.when(), ask = !DEMO && /ask|denied/.test(push.state());
+  return `<section class="hero" id="hero"></section><section class="sheetish dockp"><p class="dkw">זה נפתח ${d} ב־<b>${ltr(h)}</b></p><div class="clk" role="timer" aria-label="הזמן שנשאר">${['שעות', 'דקות', 'שניות'].map((x, i) => `${i ? '<u>:</u>' : ''}<span><b data-c="${i}"></b><small>${x}</small></span>`).join('')}</div><p class="dkc">${n === 1 ? 'הדמות הראשונה כבר על הסיפון' : n ? `${ltr(n)} על הסיפון` : ''}${w.length ? `<span>${n ? ' · ' : ''}${w.length === 1 ? `${w[0]} בדרך` : `עוד ${ltr(w.length)} בדרך`}</span>` : ''}</p>${ask && L('me').some(x => x.by === me()) ? '<button class="btn sun" data-a="pushAsk" data-k="">שיצלצל לי כשזה נפתח</button>' : ''}</section>`; };
+function fillDock() {
+  const h = logo(116) + days(), c = $('.cnt', hero); if (c._h !== h) { c._h = h; c.innerHTML = h; } const d = onDeck(), was = aboard; crew($('#boat', hero), d, 8); aboard = new Set([...d.map(p => p.id), me()]);
+  const add = was && !moving() ? d.filter(p => !was.has(p.id)) : []; if (!add.length) return; land(hero, add.map(p => p.id)); toast(add.length === 1 ? `${person(add[0].id).name} על הסיפון` : `${add.length} חדשים על הסיפון`);
+}
+// בהמתנה הדמויות הן צעצוע: כל אחת קופצת ומשמיעה את הצליל שלה. בדמות שלי מתקנים את המראה
+function dockTap(k) { const gi = [...document.querySelectorAll('#boat .prs')], g = gi.find(e => e.dataset.k === k); snd.S.note(Math.max(0, gi.indexOf(g))); hop(g); if (k === me()) setTimeout(() => { if (dock && !opening && !sheetOpen()) look(); }, 420); else toast(person(k).name); }
+A.behind = k => { if (!api.admin || opening) return; dock = false; behind = true; shown = ''; root.dataset.tab = ''; root.classList.remove('last'); $('#t10') && $('#t10').remove(); A.tab(k || 'home'); };
+A.front = async () => { if (sheetOpen()) await closeSheet(); music.stop(); behind = false; dock = LN.locked(); tab = 'home'; shown = ''; root.dataset.tab = ''; render(true); if (!dock) openUp(); };
+const behindBar = () => { let b = $('#backs'); if (!behind) return b && b.remove(); if (b) return; b = document.createElement('button'); b.id = 'backs'; b.textContent = 'מאחורי הקלעים. חזרה להמתנה'; b.onclick = () => A.front(); document.body.append(b); };
+// מי שנכנס לפני הזמן: דמות, התראות, ומחכים
+async function waitIn(quiet) {
+  kv.set('wait', 1);
+  if (!DEMO) { push.keep().then(() => { if (dock) render(); }); if (push.wanted) openWanted(); } if (!dock) return;
+  if (first || !L('me').some(x => x.by === me())) { first = false; look(() => { render(true); if (!DEMO && /ask|denied/.test(push.state()) || DEMO && window.__launch) setTimeout(() => { if (dock && !sheetOpen() && LN.left() > 15000) askPush(true); }, 500); }); }
+  else if (!quiet) await intro(root, hero, waters);
+}
+// השעון. ספרה שמתחלפת מחליקה, ובעשר השניות האחרונות הסיפון סופר יחד
+let lastN = 0; const calling = () => dock && screen === 'main' && !opening;
+function tickDock(still) {
+  if (!dock || !$('.clk', root)) return; const ms = LN.left();
+  LN.parts(ms).forEach((v, i) => { const b = $(`[data-c="${i}"]`, root); [...v].forEach((c, j) => { let e = b.children[j]; if (!e) { e = document.createElement('i'); b.append(e); } if (e.textContent === c) return; const old = e.textContent; e.textContent = c; if (old && !still && !calm()) e.animate([{ transform: 'translateY(-60%)', opacity: .15 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' }); }); });
+  LN.awake(ms < 3e5 && ms > 0); const n = Math.ceil(ms / 1000), end = n <= 10 && n > 0 && !sheetOpen(); root.classList.toggle('last', end); let t = $('#t10');
+  if (!end) { if (t) t.remove(); lastN = 0; return; } if (n === lastN) return; lastN = n; if (!t) { t = document.createElement('div'); t.id = 't10'; t.setAttribute('aria-hidden', 'true'); $('.view', root).append(t); }
+  t.textContent = n; if (!calm()) t.animate([{ transform: 'scale(1.35)', opacity: 0 }, { transform: 'none', opacity: 1, offset: .25 }, { transform: 'scale(.94)', opacity: .15 }], { duration: 1000, easing: 'ease-out' }); const gi = [...document.querySelectorAll('#boat .prs')]; if (gi.length) { const i = (10 - n) % gi.length; hop(gi[i]); snd.S.note(10 - n); }
+}
+// הרגע עצמו. עובד גם למי שנכנס מאוחר יותר, וגם למי שהטלפון שלו היה סגור ברקע
+async function openUp() {
+  if (opening) return; opening = true; LN.awake(false); try {
+    const net = store.sync().catch(() => {}); if (hero && hero.isConnected) { root.classList.add('off'); await sail(hero, waters); } await Promise.race([net, new Promise(r => setTimeout(r, 1200))]); if (!api.hasSession() || screen !== 'main') return;
+    dock = false; behind = false; tab = 'home'; shown = ''; aboard = null; root.dataset.tab = ''; root.classList.remove('off', 'last'); if (hero) $('#boat', hero).style.transform = ''; render(true);
+    await intro(root, hero, waters); if (!L('me').some(x => x.by === me())) await new Promise(r => look(r)); if (kv.get('tour') !== '2') await tour(); else render(true);
+  } finally { opening = false; } nudge(true);
+}
+setInterval(() => { if (calling()) { tickDock(); if (LN.left() <= 0 && !moving() && !sheetOpen()) openUp(); } else if (behind && !LN.locked() && !busy() && !touring) A.front(); }, 200);
+setInterval(() => { if (!document.hidden && dock) LN.look().then(() => { if (dock) render(); }); }, 60000);
+setInterval(() => { if (!DEMO && !document.hidden && calling() && S.online) store.sync(); }, 6000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (dock || behind)) LN.look().then(() => { if (dock) render(); }); });
+addEventListener('resize', () => { if (dock && hero && waters) waters.frame(hero.clientHeight); });
+
 // המקלדת באייפון מכסה חלון תחתון. מרימים אותו מעליה
 if (window.visualViewport) { const vv = visualViewport, fit = () => { document.documentElement.style.setProperty('--kb', Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)) + 'px'); }; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
 // ---------- פתיחה ----------
 async function enter() {
   // לא מציירים כלום עד שיש חבורה. יש עותק במכשיר: מחכים לשרת לכל היותר 900 אלפיות, ומי שחדש ינחת אחר כך
   err = ''; const quiet = wasQuiet(); if (!DEMO) await store.own(me()); await store.loadLocal(); alb.enter(); const net = store.sync(); await (api.members.length && L('me').length ? Promise.race([net, new Promise(r => setTimeout(r, 900))]) : net); if (!api.hasSession()) return;
-  screen = 'main'; shown = ''; render(true);
-  if (first || !L('me').some(x => x.by === me())) { first = false; look(() => { render(true); if (!kv.get('tour')) tour().then(() => nudge(true)); else nudge(true); }); }
-  else { if (!quiet) await intro(root, hero, waters); if (kv.get('news') === null) kv.set('news', NEWS[0].v);   /* חזרה מטלפון אחר: אין כאן מה להשלים */ const seen = +kv.get('news') || 0, l = NEWS.filter(n => n.v > seen); if (l.length) { kv.set('news', NEWS[0].v); whatsNew(l).then(() => { if (!DEMO) { openWanted(); nudge(); } }); } else nudge(); }
+  screen = 'main'; shown = ''; dock = LN.locked(); render(true);
+  if (dock) return waitIn(quiet);
+  if (first || !L('me').some(x => x.by === me())) { first = false; look(() => { render(true); if (kv.get('tour') !== '2') tour().then(() => nudge(true)); else nudge(true); }); }
+  else { if (!quiet) await intro(root, hero, waters); if (owed()) { tour().then(() => nudge(true)); } else if (kv.get('news') === null) kv.set('news', NEWS[0].v);   /* חזרה מטלפון אחר: אין כאן מה להשלים */ const seen = +kv.get('news') || 0, l = NEWS.filter(n => n.v > seen); if (l.length) { kv.set('news', NEWS[0].v); whatsNew(l).then(() => { if (!DEMO) { openWanted(); nudge(); } }); } else nudge(); }
   if (!DEMO) { const g = push.given(); push.keep().then(() => { if (g) render(); }); openWanted(); }
 }
 async function boot() {
-  await connect(); crewRoom.setup({ render, face, money, book, me, people: mem });
+  await Promise.all([connect(), Promise.race([LN.look(), new Promise(r => setTimeout(r, 1500))])]); crewRoom.setup({ render, face, money, book, me, people: mem });
   alb.setup({ face, person, who, me, reacts, sayBind, sayForm, blank, react: k => A.react(k), render: () => render(true), draw: () => render(), main: () => screen === 'main' && !touring, album: () => tab === 'album', shows: () => screen === 'main' && /^(album|home|feed|bin)$/.test(tab), go: () => { if (tab !== 'album') A.tab('album'); },
     quiet: () => { music.stop(); if (player) player.stop(); }, reelOf: id => L('reel').find(r => r.vid === 'drive:' + id), newReel: x => EDIT.reel(null, x), toReel: k => { A.tab('feed'); F.feed = 'all'; render(true); A.full(k); },
     // סרטון שעלה דרך הפיד: נכנס לפיד רק אחרי שהגיע שלם. המזהה נקבע מראש, ולכן ניסיון חוזר לא מכפיל. בזמן הסיור מחכים, כי שמירה אז נשארת בנתוני הדוגמה
@@ -560,5 +614,5 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && sc
 document.addEventListener('visibilitychange', () => { if (DEMO || document.hidden || screen !== 'main' || !push.given()) return; push.keep().then(async () => { if (push.state() !== 'on') return; if ($('.pushy')) await closeSheet(); toast('ההתראות פועלות'); render(); }); });
 setInterval(() => { if (!DEMO && !document.hidden && screen === 'main' && S.online) store.sync(); }, 20000);
 addEventListener('online', () => store.sync()); addEventListener('offline', () => { S.online = false; if (screen === 'main') render(); });
-spot.watch(); safe.watch(() => { if (screen === 'main' && tab === 'sys' && !sheetOpen()) render(true); }); if (!DEMO || !window.__one) watchUpdates(() => busy() || touring || alb.fragile()); boot();
-if (DEMO) window.__app = { store, A, api, M, book };
+spot.watch(); safe.watch(() => { if (screen === 'main' && tab === 'sys' && !sheetOpen()) render(true); }); if (!DEMO || !window.__one) watchUpdates(() => busy() || touring || opening || dock && LN.left() < 90000 || alb.fragile()); boot();
+if (DEMO) window.__app = { store, A, api, M, book, LN, render, waters: () => waters, clock: h => { hour = h; if (waters) waters.set(clock()); } };

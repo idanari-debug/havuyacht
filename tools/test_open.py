@@ -21,7 +21,7 @@ const D=M==='early'?1500:0;if(D)on=false;let up=!D;setTimeout(()=>{up=true;on=tr
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None);er=[]
     V=dict(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
-    sv,u=C.serve('.');c=b.new_context(**V,service_workers='block');c.add_init_script(LOG);c.add_init_script("if(location.host&&!localStorage.getItem('havuyacht-live.member')){localStorage.setItem('havuyacht-live.member',JSON.stringify({id:'u1',token:'t',name:'אלון'}));localStorage.setItem('havuyacht-live.news','999999');localStorage.setItem('havuyacht-live.tour','1')}")
+    sv,u=C.serve('.');c=b.new_context(**V,service_workers='block');c.add_init_script(LOG);c.add_init_script("if(location.host&&!localStorage.getItem('havuyacht-live.member')){localStorage.setItem('havuyacht-live.member',JSON.stringify({id:'u1',token:'t',name:'אלון'}));localStorage.setItem('havuyacht-live.news','999999');localStorage.setItem('havuyacht-live.tour','2')}")
     c.add_init_script("(()=>{const f=window.fetch;window.fetch=async(u,o)=>{if(String(u).includes('/rpc/'))await new Promise(r=>setTimeout(r,+localStorage.getItem('lag')||0));return f(u,o)}})()");c.route('**/rest/v1/rpc/**',rpc);g=c.new_page()
     slow=lambda ms:g.evaluate(f"localStorage.setItem('lag',{ms})")
     def till(x,ms=9000):
