@@ -58,6 +58,7 @@ export const BEATS = [
 
 // מה שקורה לבד בשלב של "מה חדש". בעדכון חדש מוסיפים כאן הדגמה, ומפנים אליה מ־NEWS בשדה show
 export const SHOW = {
+  ppl: async t => { await t.wait(1700); await t.tap('.dock .btn'); await t.wait(500); await t.lit('.sect:has([data-n=kd])'); await t.wait(900); await t.tap('[data-n=kd] [data-v=ppl]'); await t.wait(600); await t.lit('.sect:has([data-n=pp])'); },
   line: async t => { await t.wait(900); document.dispatchEvent(new Event('line')); },
   voice: async t => { await t.wait(900); document.dispatchEvent(new Event('voice')); },
   anon: async t => { await t.wait(1700); await t.tap('.dock .btn'); await t.wait(450); await t.lit('.sect:has([data-n=an])'); await t.wait(900); await t.tap('[data-n=an] [data-v=anon]'); await t.lit('.sect:has([data-n=an])'); },
