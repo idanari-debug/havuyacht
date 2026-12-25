@@ -92,7 +92,11 @@ const strip = r => ({ id: r.id, body: r.body, deleted_at: r.deleted_at });
 export async function retryFailed() { const o = (await db.allOut()).filter(x => x.failed); await db.putLocal([], o.map(x => { const y = { ...x, seq: ++seq }; delete y.failed; return y; })); await flush(); emit(); }
 
 // ---------- גישה לנתונים ----------
-export const list = type => [...D().values()].filter(d => d.data.type === type && !d.deleted_at).map(d => ({ id: d.id, ...d.data }));
+// רשומה ששייכת לפריט שנמחק (מי שלקח, הצבעה, תגובה, הצעה) נעלמת יחד איתו מכל המסכים, וחוזרת איתו בשחזור. אין צורך למחוק כל אחת.
+// inpl נשאר: לפיו יודעים שהפלייליסט מתעדכן לבד
+export const dead = id => { const d = D().get(id); return !!d && (!!d.deleted_at || lost(d)); };
+const lost = d => !!d.data.of && d.data.of !== d.id && d.data.type !== 'inpl' && dead(d.data.of);
+export const list = type => [...D().values()].filter(d => d.data.type === type && !d.deleted_at && !lost(d)).map(d => ({ id: d.id, ...d.data }));
 export const get = id => { const d = D().get(id); return d ? { id, ...d.data } : null; };
 export const trash = () => [...D().values()].filter(d => d.deleted_at).sort((a, b) => b.deleted_at.localeCompare(a.deleted_at)).map(d => ({ id: d.id, deleted_at: d.deleted_at, ...d.data }));
 async function write(items) {

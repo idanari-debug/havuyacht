@@ -38,7 +38,7 @@ function place(hero, g, w, h, extra = []) {
 const box4 = p => [p.x, p.y, p.x + p.w, p.y + p.h];
 // x: can() האם הרגע מתאים · items() כל מה שאפשר להגיד, מהחדש לישן: { id, by, at, t, a, k, art, pin } · name(id) · get, set זיכרון קטן במכשיר
 export function voices(x) {
-  let q = [], known = null, el = null, until = 0, next = 0, online = null, demo = 0, sig = ''; const said = {}, icons = new Map();
+  let q = [], known = null, el = null, until = 0, next = 0, online = null, demo = 0, sig = '', turn = 0, idle = Date.now() + 9000; const said = {}, icons = new Map();
   const hero = () => document.querySelector('#hero'), drift = go => document.querySelectorAll('.gst').forEach(e => e._o && (go ? e._o.play() : e._o.pause()));   // רוח הרפאים נעצרת רק כשהיא מדברת
   const out = (e, ms) => { if (calm()) return e.remove(); e.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.5)' }], { duration: ms, fill: 'forwards', easing: 'ease-in' }).onfinish = () => e.remove(); setTimeout(() => e.remove(), ms + 400); };
   const shut = fast => { if (!el) return; const e = el; el = null; if (e._g) drift(1); const i = icons.get(e._by); if (i) i.classList.remove('off'); fast || calm() ? e.remove() : out(e, 200); };
@@ -53,9 +53,9 @@ export function voices(x) {
   };
   const say = m => {
     const h = hero(), g = h && seat(h, m.by); if (!g) return false; shut(1); const gst = g.closest('.gst'); if (gst) drift(0);
-    const e = document.createElement('button'); e.className = 'bub'; e.dataset.a = m.a; e.dataset.k = m.k; e.innerHTML = `<span class="va">${m.art}</span><span class="vt"><small>${esc(m.who)}</small><b dir="${/[א-ת₪]/.test(m.t) ? 'rtl' : 'ltr'}">${esc(m.t)}</b></span>`; h.append(e);
+    const e = document.createElement('button'); e.className = 'bub' + (m.art ? '' : ' own'); e.dataset.a = m.a; e.dataset.k = m.k; e.innerHTML = `${m.art ? `<span class="va">${m.art}</span>` : ''}<span class="vt"><small>${esc(m.who)}</small><b dir="${/[א-ת₪]/.test(m.t) ? 'rtl' : 'ltr'}">${esc(m.t)}</b></span>`; h.append(e);
     let p = null; for (const mw of [230, 184, 152]) { e.style.maxWidth = mw + 'px'; const c = place(h, g, e.offsetWidth, e.offsetHeight); if (!p || c.c < p.c - 120) p = { ...c, mw }; } e.style.maxWidth = p.mw + 'px';
-    e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.transformOrigin = `${p.cx - p.x}px ${p.cy - p.y}px`; tail(p, e, 3); e._g = gst; e._by = m.by; el = e; const i = icons.get(m.by); if (i) i.classList.add('off');
+    e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.transformOrigin = `${p.cx - p.x}px ${p.cy - p.y}px`; tail(p, e, 3); e._g = gst; e._by = m.by; e._m = m; el = e; const i = icons.get(m.by); if (i) i.classList.add('off');
     if (!calm()) { e.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.03)', opacity: 1, offset: .65 }, { transform: 'none', opacity: 1 }], { duration: 400, easing: 'cubic-bezier(.22,1,.36,1)' }); hop(g); } return true;   // לא play: הוא נועל את המסך בזמן תנועה, והמשפט היה מכבה את עצמו
   };
   const sign = m => ({ ...m, who: x.name(m.by) + (m.n > 1 ? `, ועוד ${m.n - 1}` : '') });
@@ -73,11 +73,13 @@ export function voices(x) {
     if (demo) { if (Date.now() < demo && el) return; demo = 0; shut(); }
     if (!x.live()) { if (el || icons.size) clear(1); next = Date.now() + 900; return; } if (!x.can()) { shut(1); next = Date.now() + 900; return; } const t = Date.now();
     if (known === null) { const l = x.items(), from = x.get('heard') || ''; known = new Set(l.map(m => m.id)); sync(l); q = group(l.filter(m => (m.at || '') > from && week(m))); x.set('heard', new Date(t).toISOString()); next = t + 1500; } else if (!icons.size) sync(x.items());
-    if (el) { if (t > until || !el.isConnected) { shut(); next = t + GAP; } return; } if (t < next || !q.length) return; const m = sign(q.shift()); if (say(m)) until = t + SHOW + Math.min(1800, m.t.length * 25);
+    if (el) { if (t > until || !el.isConnected) { shut(); next = t + GAP; } return; } if (t < next) return; if (!q.length) { if (t < idle) return; const l = x.words(); idle = t + 24000; if (!l.length) return; const w = { ...l[turn++ % l.length], n: 1 }; if (say(sign(w))) until = t + SHOW + Math.min(2200, w.t.length * 35); return; } idle = Math.max(idle, t + 11000); const m = sign(q.shift()); if (say(m)) until = t + SHOW + Math.min(1800, m.t.length * 25);
   };
   // הגיע עדכון מהשרת: מה שחדש נכנס ראשון בתור
-  const fresh = l => { here(l); if (known === null) return; const a = x.items(), n = a.filter(m => !known.has(m.id)); if (n.length) { n.forEach(m => known.add(m.id)); x.set('heard', new Date().toISOString()); q = group(n).concat(q).slice(0, MAX); } if (x.live()) sync(a); };
+  const fresh = l => { here(l); if (known === null) return; const a = x.items(), has = m => /^on/.test(m.id) || a.some(o => o.id === m.id); q = q.filter(has); if (el && !demo && el._m && el._m.art && !has(el._m)) shut(); const n = a.filter(m => !known.has(m.id)); if (n.length) { n.forEach(m => known.add(m.id)); x.set('heard', new Date().toISOString()); q = group(n).concat(q).slice(0, MAX); } if (x.live()) sync(a); };
+  // המשפט של היום: בין העדכונים, אחד בכל פעם, בלי ציור שנשאר. soon: נכתב עכשיו
+  const soon = () => { turn = 0; idle = 0; next = Math.min(next, Date.now() + 700); };
   // נגיעה בציור: המשפט שלו, עכשיו
   const open = by => { const e = icons.get(by); if (!e) return; q = q.filter(m => m.by !== by); const m = sign(e._m); if (say(m)) until = Date.now() + SHOW + 1500; };
-  setInterval(step, 250); return { fresh, open, say: m => { if (say(sign(m))) demo = Date.now() + SHOW; } };   // say: הדגמה בסיור, שם can תמיד שלילי
+  setInterval(step, 250); return { fresh, open, soon, say: m => { if (say(sign(m))) demo = Date.now() + SHOW; } };   // say: הדגמה בסיור, שם can תמיד שלילי
 }
