@@ -575,9 +575,11 @@ const behindBar = () => { let b = $('#backs'); if (!behind || screen !== 'main')
 async function waitIn(quiet) {
   kv.set('wait', 1);
   if (!DEMO) { push.keep().then(() => { if (dock) render(); }); if (push.wanted) openWanted(); } if (!dock) return;
-  if (first || !L('me').some(x => x.by === me())) { first = false; look(() => { render(true); if (!DEMO && /ask|denied/.test(push.state()) || DEMO && window.__launch) setTimeout(() => { if (dock && !sheetOpen() && LN.left() > 15000) askPush(true); }, 500); }); }
-  else { if (!quiet) await intro(root, hero, waters); if (dev.need() && dock && !opening && LN.left() > 15000) await pw(); }
+  if (first || !L('me').some(x => x.by === me())) { first = false; look(() => { render(true); if (!DEMO && /ask|denied/.test(push.state()) || DEMO && window.__launch) setTimeout(() => { if (dock && !sheetOpen() && LN.left() > 15000) { rang = Date.now(); askPush(true); } }, 500); }); }
+  else { if (!quiet) await intro(root, hero, waters); if (dev.need() && dock && !opening && LN.left() > 15000) await pw(); ringMe(); }
 }
+// מי שעוד לא הפעיל התראות: בהמתנה זה הדבר הראשון שרואים, בכל כניסה וגם בחזרה מהרקע, ולא יותר מפעם בחמש דקות
+let rang = 0; const ringMe = () => { if (DEMO || !dock || opening || moving() || sheetOpen() || LN.left() < 30000 || Date.now() - rang < 3e5 || !/ask|denied/.test(push.state()) || push.given() || !L('me').some(x => x.by === me())) return; rang = Date.now(); askPush(true); };
 // השעון. ספרה שמתחלפת מחליקה, ובעשר השניות האחרונות הסיפון סופר יחד
 let lastN = 0; const calling = () => dock && screen === 'main' && !opening;
 function tickDock(still) {
@@ -595,10 +597,12 @@ async function openUp() {
     await intro(root, hero, waters); if (!L('me').some(x => x.by === me())) await new Promise(r => look(r)); if (kv.get('tour') !== '2') await tour(); else render(true);
     await pw(); } finally { opening = false; } nudge(true);
 }
-setInterval(() => { if (calling()) { tickDock(); if (LN.left() <= 0 && !moving() && !sheetOpen()) openUp(); } else if (behind && !LN.locked() && !busy() && !touring) A.front(); }, 200);
+// בקשת ההתראות נסגרת לבד לפני הספירה, כדי שלא תסתיר ולא תעכב את הפתיחה. עיצוב דמות לא קוטעים
+let shutting = false; const clear = () => { if (shutting || LN.left() > 15000 || !document.querySelector('#sheet .pushy')) return; shutting = true; Promise.resolve(closeSheet()).finally(() => { shutting = false; }); };
+setInterval(() => { if (calling()) { clear(); tickDock(); if (LN.left() <= 0 && !moving() && !sheetOpen()) openUp(); } else if (behind && !LN.locked() && !busy() && !touring) A.front(); }, 200);
 setInterval(() => { if (!document.hidden && dock) LN.look().then(() => { if (dock) render(); }); }, 60000);
 setInterval(() => { if (!DEMO && !document.hidden && calling() && S.online) store.sync(); }, 6000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && (dock || behind)) LN.look().then(() => { if (dock) render(); }); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && (dock || behind)) LN.look().then(() => { if (dock) { render(); setTimeout(ringMe, 700); } }); });
 addEventListener('resize', () => { if (dock && hero && waters) waters.frame(hero.clientHeight); });
 
 // המקלדת באייפון מכסה חלון תחתון. מרימים אותו מעליה

@@ -22,7 +22,8 @@ def rpc(r):
     elif a=='join':st['sent']=q['b'].get('pass');ppl.append({'id':'u1','name':q['b']['name']});b={'id':'u1','token':q['b']['key'],'name':q['b']['name']}
     elif a=='me':b={'name':'אלון'}
     r.fulfill(content_type='application/json',headers=H,body=json.dumps(b))
-IN="if(location.host&&!localStorage.getItem('havuyacht-live.member')){localStorage.setItem('havuyacht-live.member',JSON.stringify({id:'u1',token:'t',name:'אלון'}));localStorage.setItem('havuyacht-live.tour','1');localStorage.setItem('havuyacht-live.news','9')}"
+NP="Object.defineProperty(Notification,'permission',{configurable:true,get:()=>window.__pm||'granted'});"
+IN=NP+"if(location.host&&!localStorage.getItem('havuyacht-live.member')){localStorage.setItem('havuyacht-live.member',JSON.stringify({id:'u1',token:'t',name:'אלון'}));localStorage.setItem('havuyacht-live.tour','1');localStorage.setItem('havuyacht-live.news','9')}"
 with sync_playwright() as p:
     b=C.launch(p);sv,u=C.serve(T);er=[]
     def new(init=IN,skew=0,ios=False,w=390,h=844):
@@ -57,6 +58,12 @@ with sync_playwright() as p:
         if n=='pc':at(12);g.evaluate("document.dispatchEvent(new Event('visibilitychange'))");g.wait_for_selector('#tour',timeout=40000);ok(tabs(g) and not dock(g),'גם במחשב נפתח עם תדריך');g.wait_for_timeout(700);g.screenshot(path=O+'/w_open.png');at(7200)
         c.close()
     st['pass']=False;c,g=new();g.goto(u+'?live');g.wait_for_selector('#sheet [name=pass]',timeout=15000);ok(dock(g),'מי שכבר בפנים בלי סיסמה: מתבקש לבחור כבר בהמתנה');g.wait_for_timeout(500);g.screenshot(path=O+'/9.png');g.fill('#sheet [name=pass]','secret12');g.locator('#sheet .pri').click();g.wait_for_timeout(1500);ok(st['pass'] and dock(g) and not g.query_selector('#sheet .panel'),'נשמרה, וחוזרים ליאכטה');c.close();st['pass']=True
+    # בלי התראות: המסך קופץ בכניסה ובחזרה, ולא חוסם את ההשקה
+    ppl[:]=[{'id':f'u{i}','name':f'חבר {i}'} for i in range(1,10)];docs[:]=[me(i) for i in range(1,10)];at(7200);A="window.__pm='default';"
+    c,g=new(IN+A,ios=True);g.goto(u+'?live');g.wait_for_selector('.pushy',timeout=25000);ok(dock(g) and deck(g)==9,'תשעה על היאכטה, ומי שבלי התראות רואה את הבקשה מיד בכניסה');g.wait_for_timeout(1600);g.screenshot(path=O+'/10.png');g.locator('.pushy [data-n]').click();g.wait_for_timeout(800);ok(dock(g) and not g.query_selector('.pushy') and g.is_visible('[data-a=pushAsk]'),'אחר כך: חוזרים ליאכטה, והכפתור נשאר')
+    V="document.dispatchEvent(new Event('visibilitychange'))";g.evaluate(V);g.wait_for_timeout(1800);ok(not g.query_selector('.pushy'),'לא קופץ שוב באותן דקות');g.reload();g.wait_for_selector('.pushy',timeout=25000);ok(True,'בכניסה הבאה קופץ שוב')
+    at(22);g.evaluate(V);g.wait_for_timeout(3000);ok(g.is_visible('.pushy'),'הבקשה עוד פתוחה חצי דקה לפני');g.wait_for_selector('#t10',timeout=25000);ok(not g.query_selector('.pushy'),'נסגרה לבד לפני הספירה');g.wait_for_selector('#tour',timeout=30000);ok(True,'ונפתח בזמן, עם התדריך, בלי שנגעו בכלום');c.close()
+    c,g=new(IN+"localStorage.setItem('havuyacht-live.push','u1');",ios=True);at(7200);g.goto(u+'?live');g.wait_for_selector('.wharf .clk');g.wait_for_timeout(8000);ok(not g.query_selector('.pushy') and not g.query_selector('[data-a=pushAsk]'),'מי שהפעיל לא רואה כלום מזה');c.close()
     # באמצע עיצוב הדמות כשהזמן מגיע
     ppl[:]=[{'id':'u1','name':'אלון'}];docs[:]=[];at(5);c,g=new();g.goto(u+'?live');g.wait_for_selector('#sv',timeout=9000);g.wait_for_timeout(6000);ok(g.is_visible('#sv') and not tour(g),'הזמן הגיע באמצע עיצוב: לא קוטעים');g.locator('#sv').click();g.wait_for_selector('#tour',timeout=30000);ok(True,'וברגע שסיימו נפתח');c.close()
     # מנהל: מאחורי הקלעים
