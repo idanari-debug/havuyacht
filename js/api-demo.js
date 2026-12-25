@@ -22,7 +22,7 @@ function seed(name) {
   for (const [b, o, e] of [[1, s1, '🔥'], [3, s1, '🔥'], [4, s1, '🔥'], [7, s1, '😍'], [2, s2, '👏'], [5, s3, '🔥'], [8, s3, '😂']]) add(b, 'react', { of: o, e }, 1);
   const f1 = add(4, 'reel', { url: 'https://www.instagram.com/reel/EXAMPLE1/', src: 'instagram', vid: 'EXAMPLE1', cat: 'shoot', note: 'יאללה, קפיצה ביחד מהסירה בהילוך איטי' }, 4), f2 = add(8, 'reel', { url: 'https://www.tiktok.com/@example/video/1', src: 'tiktok', vid: '1', cat: 'eat', note: 'טברנה על המים, נראה מטורף' }, 27); add(6, 'reel', { url: 'https://www.instagram.com/reel/EXAMPLE2/', src: 'instagram', vid: 'EXAMPLE2', cat: 'do', note: 'שנורקל במערה' }, 52);
   add(1, 'react', { of: f1, e: '😂' }); add(2, 'react', { of: f1, e: '🔥' }); add(3, 'react', { of: f2, e: '😍' });
-  const p = add(5, 'poll', { title: 'איפה עוגנים בלילה הראשון?', opts: ['מפרץ שקט', 'נמל עם חיים'] }, 6);[[3, 0], [4, 0], [8, 0], [5, 1], [7, 1]].forEach(([b, o]) => add(b, 'vote', { of: p, opt: o }, 5));
+  const p = add(5, 'poll', { title: 'איפה עוגנים בלילה הראשון?', opts: ['מפרץ שקט', 'נמל עם חיים'], mins: 2880, until: new Date(now + 40 * 36e5).toISOString() }, 6); add(2, 'helm', { week: '2027-01-02', p: 26, board: {} }, 20);[[3, 0], [4, 0], [8, 0], [5, 1], [7, 1]].forEach(([b, o]) => add(b, 'vote', { of: p, opt: o }, 5));
   add(1, 'ask', { title: 'רשימת צוות לסקיפר', fields: ['שם באנגלית', 'מספר דרכון', 'תוקף הדרכון'] }, 7);
   for (let i = 0; i < 6; i++) add(i, 'photo', { art: i, day: i % 3 }, 2 + i);
   return { in: true, docs, members: ms };

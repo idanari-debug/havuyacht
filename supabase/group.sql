@@ -110,6 +110,9 @@ exception when unique_violation then return 'השם הזה כבר תפוס'; end
 do $do$ begin
   if to_regprocedure('havuyacht.tell(uuid,text,text,text,text,uuid,text,boolean)') is null then create function havuyacht.tell(who uuid, k text, ti text, bo text, u text, d uuid, ty text, live boolean default true) returns void language sql as 'select'; end if;
   if to_regprocedure('havuyacht.notify(uuid,jsonb,boolean,uuid)') is null then create function havuyacht.notify(id uuid, old jsonb, was_deleted boolean, actor uuid) returns void language sql as 'select'; end if;
+  if to_regprocedure('havuyacht.poll_put(uuid,jsonb)') is null then create function havuyacht.poll_put(pid uuid, old jsonb) returns void language sql as 'select'; end if;
+  if to_regprocedure('havuyacht.polls_step(uuid)') is null then create function havuyacht.polls_step(g uuid default null) returns void language sql as 'select'; end if;
+  if to_regprocedure('havuyacht.rank(uuid)') is null then create function havuyacht.rank(g uuid) returns jsonb language sql as 'select null::jsonb'; end if;
 end $do$;
 revoke all on all functions in schema havuyacht from public, anon, authenticated;
 
@@ -198,10 +201,11 @@ begin
   update havuyacht.devices x set seen = now(), label = case when x.label = '' then havuyacht.label(b ->> 'dev') else x.label end where x.id = dv and (x.seen < now() - interval '40 seconds' or x.label = '' and havuyacht.label(b ->> 'dev') <> '');
   if a = 'me' then return jsonb_build_object('id', m.id, 'name', m.name, 'admin', g.owner = m.id); end if;
   if a = 'list' then
+    begin perform havuyacht.polls_step(m.grp); exception when others then raise warning 'havuyacht polls: %', sqlerrm; end;
     -- רוח רפאים נשלחת גם כ־left, כדי שגם טלפון שעוד לא התעדכן לא יחלק עליה כסף. on: האפליקציה פתוחה אצלו עכשיו. נמסר רק כן או לא, בלי שעה
     return jsonb_build_object(
       'members', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) || case when x.left_at is not null then jsonb_build_object('left', true, 'counted', x.counted) when x.ghost then '{"left": true, "counted": false, "ghost": true}' else '{}' end || case when x.left_at is null and exists (select 1 from havuyacht.devices y where y.member = x.id and y.seen > now() - interval '75 seconds') then '{"on": true}'::jsonb else '{}' end || case when g.owner = m.id then jsonb_build_object('old', x.olds) else '{}' end order by x.created_at), '[]') from havuyacht.members x where x.grp = m.grp),
-      'me', m.id, 'my', m.name, 'pass', m.pass is not null, 'notes', m.notes, 'closed', g.closed, 'rate', (select jsonb_build_object('v', x.v, 'day', x.day) from havuyacht.rates x order by x.day desc limit 1), 'admin', g.owner = m.id,
+      'me', m.id, 'my', m.name, 'pass', m.pass is not null, 'notes', m.notes, 'closed', g.closed, 'rank', havuyacht.rank(m.grp), 'rate', (select jsonb_build_object('v', x.v, 'day', x.day) from havuyacht.rates x order by x.day desc limit 1), 'admin', g.owner = m.id,
       'backs', case when g.owner = m.id then (select coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'member', y.member, 'pin', y.pin, 'at', y.at) order by y.at), '[]') from havuyacht.backs y join havuyacht.members x on x.id = y.member where x.grp = m.grp and x.left_at is null and y.state = 'wait' and y.at > now() - interval '3 days') else '[]' end,
       'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'body', case when x.hid then jsonb_build_object('type', 'vote', 'of', x.body -> 'of', 'opt', x.body -> 'opt') || case when x.body ? 'picks' then jsonb_build_object('picks', x.body -> 'picks') else '{}' end else x.body || jsonb_build_object('by', x.member) end, 'updated_at', case when x.hid then to_jsonb(encode(sha256(convert_to(g.code_hash || x.id::text || x.updated_at::text, 'UTF8')), 'hex')) else to_jsonb(x.updated_at) end, 'deleted_at', x.deleted_at) order by x.id), '[]') from (select y.*, (y.member <> m.id and y.body ->> 'type' = 'vote' and exists (select 1 from havuyacht.docs q where q.grp = m.grp and q.id::text = y.body ->> 'of' and q.body ->> 'anon' = 'true')) hid from havuyacht.docs y where y.grp = m.grp
         -- הצבעה אנונימית: כל אחד מקבל את הקול שלו, ומהאחרים רק מה נבחר, בלי מי ובלי מתי (hid)
@@ -218,6 +222,8 @@ begin
       select * into d from havuyacht.docs x where x.id = (r ->> 'id')::uuid;
       if d.id is not null and (d.grp <> m.grp or (d.member <> m.id and not g.shared_edit)) then return jsonb_build_object('error', 'אפשר לשנות רק מה שרשמת בעצמך', 'status', 403); end if;
       if jsonb_typeof(r -> 'body') is distinct from 'object' then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
+      -- הכרעה של הצבעה והכתרה נכתבות רק בשרת (helm.sql)
+      if array[r -> 'body' ->> 'type', d.body ->> 'type'] && array['verdict', 'helm'] then return jsonb_build_object('error', 'את זה קובע רק השרת', 'status', 403); end if;
       -- רוח רפאים: שירים, סרטונים, תגובות והדמות שלי. כל מה ששייך רק למי שמגיע בוודאות נדחה
       if m.ghost and array[r -> 'body' ->> 'type', d.body ->> 'type'] && array['exp', 'pay', 'gear', 'task', 'shop', 'claim', 'offer', 'pass', 'poll', 'vote', 'ask', 'fill'] then return jsonb_build_object('error', 'זה נפתח כשמצטרפים לטיול', 'status', 403); end if;
     end loop;
@@ -231,7 +237,8 @@ begin
       if d.body ->> 'type' = 'poll' and d.body ->> 'anon' = 'true' then r := jsonb_set(r, '{body}', (r -> 'body') || '{"type":"poll","anon":true}'); end if;
       insert into havuyacht.docs as x (id, grp, member, body, deleted_at) values ((r ->> 'id')::uuid, m.grp, m.id, (r -> 'body') - 'by', (r ->> 'deleted_at')::timestamptz)
         on conflict (id) do update set body = excluded.body, deleted_at = excluded.deleted_at, updated_at = now() where x.grp = m.grp;
-      -- התראה שנכשלה לא עוצרת שמירה
+      -- הצבעה שנסגרה ביד מוכרעת מיד, והתראה שנכשלה לא עוצרת שמירה
+      begin perform havuyacht.poll_put((r ->> 'id')::uuid, d.body); exception when others then raise warning 'havuyacht poll_put: %', sqlerrm; end;
       begin perform havuyacht.notify((r ->> 'id')::uuid, d.body, d.deleted_at is not null, m.id); exception when others then raise warning 'havuyacht notify: %', sqlerrm; end;
     end loop;
     return '{"ok": true}';

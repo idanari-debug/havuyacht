@@ -44,7 +44,7 @@ with sync_playwright() as p:
     ids=lambda t:[d for d in docs if d['body'].get('type')==t and not d.get('deleted_at')]
     g.click('.dock .btn');g.wait_for_timeout(800);g.click('.panel [data-n=o] [data-v=u3]');g.wait_for_timeout(300);ok('בקשה אל דני' in g.inner_text('#oh'),'בבחירת אדם כתוב מה יקרה');g.screenshot(path=f'{out}/4_task_new2.png');shut()
     g.evaluate("document.querySelector('.tabs [data-k=home]').click()");g.wait_for_timeout(900);g.evaluate("document.querySelector('.quad [data-k=polls]').click()");g.wait_for_timeout(1500);s('5_polls');g.locator('.later').first.screenshot(path=f'{out}/5b_later.png');t=g.inner_text('#main')
-    ok(all(x in t for x in('פתוחות','מתוזמנות','נסגרו','תיפתח לכולם')),'הצבעות: שלוש קבוצות');ok(g.locator(f'.opt[data-k^="{P3}"]').count()==0,'במתוזמנת עוד לא מצביעים')
+    ok(all(x in t for x in('פתוחות','מתוזמנות','הוכרעו','תיפתח לכולם')),'הצבעות: פתוחות, מתוזמנות, והוכרעו בנפרד');ok(g.locator(f'.opt[data-k^="{P3}"]').count()==0,'במתוזמנת עוד לא מצביעים')
     V=lambda q:[d['body'] for d in ids('vote') if d['body']['of']==q and d['body']['by']=='u1'];tap=lambda q,i:(g.locator(f'.opt[data-k="{q}|{i}"]').click(),g.wait_for_timeout(1300))
     tap(P2,1);tap(P2,2);ok(len(V(P2))==1 and V(P2)[0]['picks']==[1,2],f'כמה תשובות: נוסף {V(P2)}');tap(P2,1);ok(V(P2)[0]['picks']==[2],'נגיעה נוספת מורידה');s('6_polls_multi');tap(P2,2);ok(not V(P2),'בלי אף תשובה: כאילו לא הצבעתי')
     tap(P1,0);tap(P1,1);ok(len(V(P1))==1 and V(P1)[0]['opt']==1,'תשובה אחת: מחליפה')

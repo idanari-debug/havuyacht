@@ -19,8 +19,9 @@ export const BEATS = [
   { k: 'home', tab: 'home', at: '#hero', h: 'נוגעים בדמות', d: 'נפתח כרטיס, ורואים מה באחריות האדם הזה ומה נוסף ממנו. בדמות שלך משנים את השם ואת המראה.', run: async t => { await t.wait(1700); await t.tap('.prs[data-k="m3"]'); await t.wait(500); await t.lit('.panel'); } },
   { k: 'home', tab: 'home', at: '#hero', h: 'הדמויות מדברות', d: 'כשמישהו מוסיף או לוקח משהו, לידו צף ציור קטן שנפתח למשפט. זה רק כדי להרגיש מה קורה. כל מה שצריך אותך נמצא ברשימה שמתחת, תמיד.', run: async t => { await t.wait(900); document.dispatchEvent(new Event('voice')); } },
   { k: 'home', tab: 'home', at: '#now', h: 'מה מחכה לך', d: 'מתחת ליאכטה יש רשימה של דברים שצריכים אותך. כאן למשל: הצבעה בלי תשובה ממך, וציוד שעוד אף אחד לא מביא. נוגעים בשורה, והמסך שלה נפתח.' },
-  { k: 'tools', tab: 'home', at: '.quad', h: 'הצבעות', d: 'ככה מחליטים ביחד, למשל איפה עוגנים בלילה. הכפתור נמצא במסך הבית, מתחת לרשימה.', run: async t => { await t.wait(2300); await t.tap('.quad [data-k=polls]'); await t.lit('.sheetish>.card'); } },
-  { k: 'tools', tab: 'polls', at: '.sheetish>.card', h: 'בוחרים תשובה', d: 'נוגעים במה שמעדיפים. הפרצופים מראים מי בחר מה, ואפשר לשנות. בכפתור שלמטה פותחים שאלה חדשה, ואפשר גם לתזמן אותה לאחר כך.', run: async t => { await t.wait(1500); await t.tap('.opt'); await t.wait(700); await t.lit('.sheetish>.card'); }, then: w => w.vote() },
+  { k: 'home', tab: 'home', at: '.hb', h: 'מי על ההגה?', d: 'מי שעוזר, מוסיף ומצביע צובר נקודות. כל מוצאי שבת המוביל עולה על ההגה, עם כובע זהב. כאן רואים מי שם עכשיו ומה המקום שלך. נגיעה פותחת את הטבלה.' },
+  { k: 'tools', tab: 'home', at: '.quad', h: 'הצבעות', d: 'ככה מחליטים ביחד, למשל איפה עוגנים בלילה. הכפתור נמצא במסך הבית, מתחת לרשימה.', run: async t => { await t.wait(2300); await t.tap('.quad [data-k=polls]'); await t.lit('.pcard'); } },
+  { k: 'tools', tab: 'polls', at: '.pcard', h: 'בוחרים תשובה', d: 'נוגעים במה שמעדיפים. הפרצופים מראים מי בחר מה, ואפשר לשנות. ההצבעה נסגרת לבד כשהזמן נגמר, והתוצאה מוכרזת על היאכטה. בכפתור שלמטה פותחים שאלה חדשה.', run: async t => { await t.wait(1500); await t.tap('.opt'); await t.wait(700); await t.lit('.pcard'); }, then: w => w.vote() },
 
   { k: 'album', tab: 'home', at: '.quad [data-k=album]', h: 'האלבום', d: 'התמונות והסרטונים של כולם מהטיול, במקום אחד. במקום לשלוח אחד לשני ולחפש אחר כך. הכפתור נמצא במסך הבית, ליד ההצבעות.', run: async t => { await t.wait(2300); await t.tap('.quad [data-k=album]'); await t.lit('.scene'); } },
   { k: 'album', tab: 'album', at: '.dock .btn', h: 'מעלים הרבה יחד', d: 'נוגעים כאן, ובוחרים מהגלריה כמה תמונות וסרטונים שרוצים בבת אחת. הם מסתדרים לבד לפי היום שבו צולמו, ובינתיים אפשר לעבור למסך אחר. סגרת את האפליקציה? זה ימשיך בפעם הבאה שנכנסים.' },
@@ -58,6 +59,10 @@ export const BEATS = [
 
 // מה שקורה לבד בשלב של "מה חדש". בעדכון חדש מוסיפים כאן הדגמה, ומפנים אליה מ־NEWS בשדה show
 export const SHOW = {
+  crown: async t => { document.dispatchEvent(new Event('crown')); await t.lit('#hero'); await t.wait(12500); await t.lit('.hb'); await t.wait(700); await t.tap('.hb'); await t.wait(500); await t.lit('.panel'); },
+  rite: async t => { await t.wait(700); document.dispatchEvent(new Event('rite')); },
+  mins: async t => { await t.wait(1900); await t.tap('.dock .btn'); await t.wait(500); await t.lit('.setr:has([data-n=mn])'); await t.wait(700); { const r = document.querySelector('[name=mr]'); for (let v = r ? +r.value : 0; r && v >= 2; v--) { r.value = v; r.dispatchEvent(new Event('input')); await t.wait(70); } } await t.lit('.setr:has([data-n=mn])'); },
+  more: async t => { await t.wait(1900); await t.tap('.it:has(.hasm) .pc'); await t.wait(900); await t.lit('.moreview'); await t.wait(500); await t.lit('.moreview'); },
   ppl: async t => { await t.wait(1700); await t.tap('.dock .btn'); await t.wait(500); await t.lit('.sect:has([data-n=kd])'); await t.wait(900); await t.tap('[data-n=kd] [data-v=ppl]'); await t.wait(600); await t.lit('.sect:has([data-n=pp])'); },
   line: async t => { await t.wait(900); document.dispatchEvent(new Event('line')); },
   voice: async t => { await t.wait(900); document.dispatchEvent(new Event('voice')); },

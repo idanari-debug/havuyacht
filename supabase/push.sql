@@ -29,7 +29,7 @@ create or replace function havuyacht.in_exp(b jsonb, g uuid) returns setof uuid 
 -- הצבעה חדשה מצלצלת פעם אחת בלבד, מיד או בשעה שתוזמנה. ההרשמה בשעון (poll_מזהה) מונעת צלצול כפול
 create or replace function havuyacht.poll_ring(d havuyacht.docs) returns void language plpgsql set search_path = '' as $$ begin
   insert into havuyacht.clock (k, v) values ('poll_' || d.id, coalesce(d.body ->> 'open', '')) on conflict (k) do nothing; if not found then return; end if;
-  perform havuyacht.tell(x.id, 'me', 'הצבעה חדשה', coalesce(nullif(btrim(d.body ->> 'title'), ''), 'בלי שם'), d.id::text, d.id, 'poll') from havuyacht.members x where x.grp = d.grp and x.id <> d.member and x.left_at is null;
+  perform havuyacht.tell(x.id, 'me', 'הצבעה חדשה' || case when d.body ->> 'mins' ~ '^\d{1,3}$' and d.body ->> 'until' ~ '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' and (d.body ->> 'mins')::int <= 300 then ', עד ' || to_char((d.body ->> 'until')::timestamptz at time zone 'Asia/Jerusalem', 'HH24:MI') else '' end, coalesce(nullif(btrim(d.body ->> 'title'), ''), 'בלי שם'), d.id::text, d.id, 'poll') from havuyacht.members x where x.grp = d.grp and x.id <> d.member and x.left_at is null;
 end $$;
 -- הצבעות שהגיעה השעה שלהן. נקרא מהשעון, כל חמש דקות. איחור של יותר מיממה: לא מצלצלים
 create or replace function havuyacht.poll_step() returns void language plpgsql set search_path = '' as $$ declare d havuyacht.docs; begin
@@ -69,7 +69,6 @@ begin
   if t = 'poll' and havuyacht.waits(b) then return; end if;
   if t = 'poll' and (fresh or havuyacht.waits(old)) then perform havuyacht.poll_ring(d); return; end if;
   if t = 'poll' and not fresh and (coalesce((old ->> 'closed')::boolean, false) and not coalesce((b ->> 'closed')::boolean, false) or b -> 'opts' is distinct from old -> 'opts') then perform havuyacht.tell(x.id, 'me', case when b -> 'opts' is distinct from old -> 'opts' then 'ההצבעה השתנתה' else 'ההצבעה נפתחה שוב' end, ti, d.id::text, d.id, t) from havuyacht.members x where x.grp = d.grp and x.id <> actor; return; end if;
-  if t = 'poll' and not fresh and coalesce((b ->> 'closed')::boolean, false) and not coalesce((old ->> 'closed')::boolean, false) then perform havuyacht.tell(x.id, 'me', 'ההצבעה נסגרה', ti, d.id::text, d.id, t) from havuyacht.members x where x.grp = d.grp and x.id <> actor; return; end if;
   if not fresh then return; end if;
   if t = 'ask' then perform havuyacht.tell(x.id, 'me', 'בקשת פרטים מאת ' || me, ti, d.id::text, d.id, t) from havuyacht.members x where x.grp = d.grp and x.id <> actor;
   elsif t in ('song', 'reel', 'gear', 'task', 'shop', 'photo') then perform havuyacht.tell(x.id, 'new', case t when 'song' then 'שיר חדש: ' || ti when 'reel' then 'סרטון חדש בפיד' when 'photo' then 'תמונה חדשה באלבום' when 'task' then 'משימה חדשה: ' || ti when 'shop' then 'נוסף לסופר: ' || ti else 'נוסף לציוד: ' || ti end, case when t = 'reel' then coalesce(nullif(b ->> 'note', '') || ' · ', '') else '' end || 'מאת ' || me, d.id::text, d.id, t) from havuyacht.members x where x.grp = d.grp and x.id <> actor;
@@ -133,15 +132,15 @@ create or replace function havuyacht.rate_step() returns void language plpgsql s
     insert into havuyacht.clock as x (k, v) values ('rate', n::text) on conflict (k) do update set v = excluded.v, at = now();
   end if;
 end $$;
--- תזכורות, פעם ביום בעשר בבוקר: משימה עד מחר, והצבעה שמחכה כבר יומיים
+-- תזכורות, פעם ביום בעשר בבוקר: משימה עד מחר, והצבעה שנסגרת ביממה הקרובה למי שעוד לא ענה
 create or replace function havuyacht.remind(today date) returns void language plpgsql set search_path = '' as $$ begin
   perform havuyacht.tell(m.id, 'me', 'עד מחר: ' || coalesce(d.body ->> 'title', ''), case when k.mine then 'משימה ברשימה שלך' else 'עוד אין מי שיעשה' end, d.id::text, d.id, 'due')
     from havuyacht.docs d join havuyacht.members m on m.grp = d.grp and m.left_at is null
     cross join lateral (select coalesce(bool_or(y.member = m.id and y.body ->> 'st' is distinct from 'done'), false) mine, count(*) c from havuyacht.docs y join havuyacht.members z on z.id = y.member and z.left_at is null and not z.ghost where y.grp = d.grp and y.deleted_at is null and y.body ->> 'type' = 'claim' and y.body ->> 'of' = d.id::text) k
     where d.deleted_at is null and d.body ->> 'type' = 'task' and d.body ->> 'due' = (today + 1)::text and (k.mine or k.c = 0);
-  perform havuyacht.tell(m.id, 'me', 'ההצבעה מחכה לך', coalesce(d.body ->> 'title', ''), d.id::text, d.id, 'due')
+  perform havuyacht.tell(m.id, 'me', 'ההצבעה נסגרת בקרוב', coalesce(d.body ->> 'title', '') || '. עוד אין תשובה ממך', d.id::text, d.id, 'due')
     from havuyacht.docs d join havuyacht.members m on m.grp = d.grp and m.left_at is null and m.id <> d.member
-    where d.deleted_at is null and d.body ->> 'type' = 'poll' and not coalesce((d.body ->> 'closed')::boolean, false) and not havuyacht.waits(d.body) and case when d.body ->> 'open' ~ '^\d{4}-\d\d-\d\dT' then left(d.body ->> 'open', 10) else (d.created_at at time zone 'Asia/Jerusalem')::date::text end = (today - 2)::text
+    where d.deleted_at is null and d.body ->> 'type' = 'poll' and not coalesce((d.body ->> 'closed')::boolean, false) and not havuyacht.waits(d.body) and d.body ->> 'until' ~ '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' and d.body ->> 'until' > to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') and d.body ->> 'until' <= to_char((now() + interval '24 hours') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') and d.created_at < now() - interval '3 hours'
     and not exists (select 1 from havuyacht.docs v where v.grp = d.grp and v.member = m.id and v.deleted_at is null and v.body ->> 'type' = 'vote' and v.body ->> 'of' = d.id::text);
 end $$;
 -- השעון: כל חמש דקות. תקלה בחלק אחד לא עוצרת את האחרים, והפונקציה ששולחת מתעוררת רק אם יש מה לשלוח

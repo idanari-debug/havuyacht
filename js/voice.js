@@ -26,7 +26,7 @@ export async function rise(box, l, note) {
 // המקום הטוב ביותר לציור או למשפט: קרוב לראש, ולא על אף אחד. ראש של מישהו אחר יקר מאוד, גוף פחות, הלוגו וההגדרות אסורים
 function place(hero, g, w, h, extra = []) {
   const H = hero.getBoundingClientRect(), rel = e => { const r = e.getBoundingClientRect(); return [r.left - H.left, r.top - H.top, r.right - H.left, r.bottom - H.top]; }, mine = rel(g.querySelector('.hd')), cx = (mine[0] + mine[2]) / 2, cy = (mine[1] + mine[3]) / 2, R = (mine[2] - mine[0]) / 2;
-  const bad = [...extra.map(r => [r, 14])]; for (const p of hero.querySelectorAll('#boat .prs')) { bad.push([rel(p.querySelector('.hd')), 26]); bad.push([rel(p.querySelector('.fg')), p === g ? 1 : 2.5]); } for (const q of ['.cnt', '#gear']) { const e = hero.querySelector(q); if (e && e.offsetWidth) bad.push([rel(e), 400]); }
+  const bad = [...extra.map(r => [r, 14])]; for (const p of hero.querySelectorAll('#boat .prs')) { bad.push([rel(p.querySelector('.hd')), 26]); bad.push([rel(p.querySelector('.fg')), p === g ? 1 : 2.5]); } for (const q of ['.cnt', '#gear', '.hb']) { const e = hero.querySelector(q); if (e && e.offsetWidth) bad.push([rel(e), 400]); }
   const sh = hero.parentElement.querySelector('.sheetish'), st = sh ? sh.getBoundingClientRect().top - H.top : 0, foot = (st > H.height * .5 ? Math.min(H.height, st) : H.height) - 6;   // במסך רחב הרשימה לצד הסירה ולא מתחתיה
   let best = null;
   for (let y = 8; y + h <= foot; y += 6) for (let x = 8; x + w <= H.width - 8; x += 6) {
