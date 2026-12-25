@@ -1,6 +1,6 @@
 // נתוני הדוגמה של הסיור. האפליקציה האמיתית מציגה אותם, וכל נגיעה בזמן הסיור משנה רק את העותק הזה. שום דבר לא נשמר ולא נשלח.
 const NAMES = ['', 'תומר', 'נועה', 'גיא', 'מאיה', 'רוני', 'איתי', 'ליאור', 'שירה'];
-export const crew = name => NAMES.map((n, i) => ({ id: 'm' + i, name: i ? n : name }));
+export const crew = name => NAMES.map((n, i) => ({ id: 'm' + i, name: i ? n : name, on: i % 3 !== 2 }));
 export function seed(look) {
   const docs = new Map(), now = Date.now(); let n = 0;
   const add = (by, type, b, ago = 1) => { const id = '00000000-0000-4000-9000-' + String(++n).padStart(12, '0'); docs.set(id, { id, data: { type, by: 'm' + by, at: new Date(now - ago * 36e5).toISOString(), ...b }, updated_at: new Date(now).toISOString(), deleted_at: null }); return id; };

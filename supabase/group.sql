@@ -13,6 +13,8 @@ create table if not exists havuyacht.fails (at timestamptz not null default now(
 alter table havuyacht.groups add column if not exists owner uuid references havuyacht.members on delete set null;
 -- counted: עזב, אבל נשאר בחישוב ההוצאות של "כולם"
 alter table havuyacht.members add column if not exists left_at timestamptz, add column if not exists counted boolean not null default false;
+-- ghost: רוח רפאים. נמצא באפליקציה ועוד לא בטוח מגיע: לא בכסף, לא בהצבעות ולא ברשימות, עד שמי שמנהל משנה (25.12.2026)
+alter table havuyacht.members add column if not exists ghost boolean not null default false;
 create table if not exists havuyacht.backs (id uuid primary key default gen_random_uuid(), member uuid not null references havuyacht.members on delete cascade, key_hash text not null unique, pin text not null, state text not null default 'wait' check (state in ('wait', 'no')), at timestamptz not null default now());
 create index if not exists backs_member on havuyacht.backs (member);
 update havuyacht.groups g set owner = (select m.id from havuyacht.members m where m.grp = g.id order by m.created_at limit 1) where g.owner is null;
@@ -191,11 +193,12 @@ begin
   if m.id is null then return jsonb_build_object('error', 'צריך להצטרף מחדש', 'status', 401); end if;
   select * into g from havuyacht.groups x where x.id = m.grp;
   select x.id into dv from havuyacht.devices x where x.token_hash = h;
-  update havuyacht.devices x set seen = now(), label = case when x.label = '' then havuyacht.label(b ->> 'dev') else x.label end where x.id = dv and (x.seen < now() - interval '1 hour' or x.label = '' and havuyacht.label(b ->> 'dev') <> '');
+  update havuyacht.devices x set seen = now(), label = case when x.label = '' then havuyacht.label(b ->> 'dev') else x.label end where x.id = dv and (x.seen < now() - interval '40 seconds' or x.label = '' and havuyacht.label(b ->> 'dev') <> '');
   if a = 'me' then return jsonb_build_object('id', m.id, 'name', m.name, 'admin', g.owner = m.id); end if;
   if a = 'list' then
+    -- רוח רפאים נשלחת גם כ־left, כדי שגם טלפון שעוד לא התעדכן לא יחלק עליה כסף. on: האפליקציה פתוחה אצלו עכשיו. נמסר רק כן או לא, בלי שעה
     return jsonb_build_object(
-      'members', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) || case when x.left_at is null then '{}' else jsonb_build_object('left', true, 'counted', x.counted) end || case when g.owner = m.id then jsonb_build_object('old', x.olds) else '{}' end order by x.created_at), '[]') from havuyacht.members x where x.grp = m.grp),
+      'members', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) || case when x.left_at is not null then jsonb_build_object('left', true, 'counted', x.counted) when x.ghost then '{"left": true, "counted": false, "ghost": true}' else '{}' end || case when x.left_at is null and exists (select 1 from havuyacht.devices y where y.member = x.id and y.seen > now() - interval '75 seconds') then '{"on": true}'::jsonb else '{}' end || case when g.owner = m.id then jsonb_build_object('old', x.olds) else '{}' end order by x.created_at), '[]') from havuyacht.members x where x.grp = m.grp),
       'me', m.id, 'my', m.name, 'pass', m.pass is not null, 'notes', m.notes, 'closed', g.closed, 'rate', (select jsonb_build_object('v', x.v, 'day', x.day) from havuyacht.rates x order by x.day desc limit 1), 'admin', g.owner = m.id,
       'backs', case when g.owner = m.id then (select coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'member', y.member, 'pin', y.pin, 'at', y.at) order by y.at), '[]') from havuyacht.backs y join havuyacht.members x on x.id = y.member where x.grp = m.grp and x.left_at is null and y.state = 'wait' and y.at > now() - interval '3 days') else '[]' end,
       'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'body', case when x.hid then jsonb_build_object('type', 'vote', 'of', x.body -> 'of', 'opt', x.body -> 'opt') else x.body || jsonb_build_object('by', x.member) end, 'updated_at', case when x.hid then to_jsonb(encode(sha256(convert_to(g.code_hash || x.id::text || x.updated_at::text, 'UTF8')), 'hex')) else to_jsonb(x.updated_at) end, 'deleted_at', x.deleted_at) order by x.id), '[]') from (select y.*, (y.member <> m.id and y.body ->> 'type' = 'vote' and exists (select 1 from havuyacht.docs q where q.grp = m.grp and q.id::text = y.body ->> 'of' and q.body ->> 'anon' = 'true')) hid from havuyacht.docs y where y.grp = m.grp
@@ -211,6 +214,8 @@ begin
       select * into d from havuyacht.docs x where x.id = (r ->> 'id')::uuid;
       if d.id is not null and (d.grp <> m.grp or (d.member <> m.id and not g.shared_edit)) then return jsonb_build_object('error', 'אפשר לשנות רק מה שרשמת בעצמך', 'status', 403); end if;
       if jsonb_typeof(r -> 'body') is distinct from 'object' then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
+      -- רוח רפאים: שירים, סרטונים, תגובות והדמות שלי. כל מה ששייך רק למי שמגיע בוודאות נדחה
+      if m.ghost and array[r -> 'body' ->> 'type', d.body ->> 'type'] && array['exp', 'pay', 'gear', 'task', 'shop', 'claim', 'offer', 'pass', 'poll', 'vote', 'ask', 'fill'] then return jsonb_build_object('error', 'זה נפתח כשמצטרפים לטיול', 'status', 403); end if;
     end loop;
     for r in select * from jsonb_array_elements(b -> 'rows') loop
       -- טלפון שעוד לא התעדכן אחרי איחוד חשבונות: המזהה הישן מוחלף גם במה שמגיע ממנו עכשיו
@@ -271,7 +276,7 @@ begin
     return jsonb_build_object('name', nm);
   end if;
   -- ניהול החבורה: רק מי שמנהל, ורק בתוך הקבוצה שלו
-  if a in ('rename', 'cut', 'leave', 'unleave', 'yes', 'no', 'close', 'merge', 'invite') then
+  if a in ('rename', 'cut', 'leave', 'unleave', 'yes', 'no', 'close', 'merge', 'invite', 'ghost') then
     if g.owner is distinct from m.id then return jsonb_build_object('error', 'רק מי שמנהל את החבורה יכול לשנות את זה', 'status', 403); end if;
     if a = 'invite' then
       -- בפעם הראשונה, או כשמבקשים להחליף, נוצר קוד חדש והקודם מפסיק לעבוד. מי שכבר נרשם לא מושפע
@@ -299,6 +304,16 @@ begin
     if a = 'rename' then
       tok := havuyacht.rename(o, havuyacht.name_clean(b ->> 'name')); if tok is not null then return jsonb_build_object('error', tok, 'status', 400); end if;
       if o.id <> m.id and o.name <> havuyacht.name_clean(b ->> 'name') then perform havuyacht.tell(o.id, 'me', 'השם שלך עודכן: ' || havuyacht.name_clean(b ->> 'name'), 'אפשר לשנות אותו בלחיצה על הדמות שלך', 'home', null, 'name'); end if; return '{"ok": true}';
+    end if;
+    -- רוח רפאים, או מגיע בוודאות. "כולם" מחושב מהחברים, ולכן אף הוצאה והעברה לא משתנה: רק החלוקה, גם אחורה
+    if a = 'ghost' then
+      if o.left_at is not null or jsonb_typeof(b -> 'on') is distinct from 'boolean' then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
+      if o.ghost = (b ->> 'on')::boolean then return '{"ok": true}'; end if;
+      update havuyacht.members x set ghost = (b ->> 'on')::boolean where x.id = o.id;
+      if o.ghost then
+        perform havuyacht.tell(o.id, 'must', 'המקום שלך על היאכטה מוכן', 'הכסף, ההצבעות והרשימות נפתחו', 'home', null, 'join');
+        perform havuyacht.tell(x.id, 'me', o.name || ' על הסיפון, סופית', 'ההוצאות של כולם חושבו מחדש', 'home', null, 'join') from havuyacht.members x where x.grp = g.id and x.left_at is null and x.id not in (o.id, m.id);
+      end if; return '{"ok": true}';
     end if;
     if a = 'unleave' then
       if (select count(*) from havuyacht.members x where x.grp = g.id and x.left_at is null) >= g.max_members then return jsonb_build_object('error', 'הקבוצה מלאה', 'status', 400); end if;

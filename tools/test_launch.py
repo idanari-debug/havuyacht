@@ -49,7 +49,7 @@ with sync_playwright() as p:
     # חדש לגמרי
     ppl[:]=[];docs[:]=[];at(7200);c,g=new(init=None,ios=True);g.goto(u+'?live#i=TESTCODE1234');g.wait_for_selector('[name=name]',timeout=9000);ok(g.is_visible('[name=pass]') and not g.query_selector('#sv'),'קודם יוזר: שם וסיסמה, לפני הדמות');g.screenshot(path=O+'/8.png');g.fill('[name=name]','אלון');g.fill('[name=pass]','secret12');g.locator('.gcard .pri').click();g.wait_for_selector('#sv',timeout=9000);ok(st['sent']=='secret12','הסיסמה נשלחה בהרשמה');ok(not g.evaluate("JSON.stringify(localStorage).includes('secret12')"),'והסיסמה לא נשמרת במכשיר');g.wait_for_timeout(1200);ok(deck(g)==0,'לפני הדמות הסיפון ריק');g.locator('#sv').click();g.wait_for_timeout(4200);ok(dock(g) and deck(g)==1,'נרשם, בנה דמות, ויושב');g.screenshot(path=O+'/4.png')
     at(9);g.evaluate("document.dispatchEvent(new Event('visibilitychange'))");g.wait_for_timeout(800);
-    if g.evaluate("!!document.querySelector('.pushy')"):g.evaluate("document.querySelector('.pushy [data-n]').click()")
+    g.evaluate("(document.querySelector('.pushy [data-n]')||{click(){}}).click()")
     g.wait_for_selector('#tour',timeout=30000);ok(True,'והתדריך נפתח בזמן');c.close()
     # אותו משתמש ממחשב, ואחר כך מי שעוד אין לו סיסמה
     ppl[:]=[{'id':'u1','name':'אלון'},{'id':'u2','name':'בר'}];docs[:]=[me(1),me(2)];at(7200)

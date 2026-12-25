@@ -9,7 +9,7 @@ body = r'''
         def seed():
             sql("delete from havuyacht.docs where body->>'type'<>'me'")
             for i,m,b2 in docs:sql("insert into havuyacht.docs(id,grp,member,body) select :'i'::uuid,grp,id,:'b'::jsonb from havuyacht.members where id=:'m'::uuid",i=ID(i),m=m,b=json.dumps(b2,ensure_ascii=False))
-        VIS="e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!='hidden'}"
+        VIS="e=>{if(e.closest('.bub'))return false;const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&s.visibility!='hidden'}"
         LIST="sc=>[...document.querySelectorAll(sc+' button,'+sc+' a,'+sc+' [data-a]:not(p)')].filter("+VIS+").map((e,i)=>(e.dataset.a||(e.dataset.p?'P:'+e.dataset.p:'')||e.id||e.className||e.tagName)+'|'+(e.getAttribute('aria-label')||e.innerText||'').trim().replace(/\\s+/g,' ').slice(0,40))"
         # תמונת מצב: מסך, חלון, מה מסומן, הודעה
         SNAP="()=>JSON.stringify([document.querySelector('#root').innerHTML,(document.querySelector('.panel')||{}).innerHTML||'',document.querySelector('#toast').innerText,document.body.className,scrollY,(document.activeElement||{}).name||'',[...document.querySelectorAll('input')].map(i=>i.value)])"

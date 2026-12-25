@@ -14,6 +14,8 @@ end $$;
 -- רישום התראה לאדם אחד. סוגים: me נוגע אליי · money כסף · new מקובץ, חצי שעה אחרי הראשון · must, test תמיד
 create or replace function havuyacht.tell(who uuid, k text, ti text, bo text, u text, d uuid, ty text, live boolean default true) returns void language plpgsql set search_path = '' as $$ declare m havuyacht.members; begin
   select * into m from havuyacht.members x where x.id = who and x.left_at is null; if m.id is null or not exists (select 1 from havuyacht.push_subs x where x.member = m.id) then return; end if;
+  -- רוח רפאים לא מקבלת התראות על מה שלא פתוח לה
+  if m.ghost and ty in ('exp', 'pay', 'poll', 'ask', 'fill', 'gear', 'task', 'shop', 'offer', 'pass', 'claim', 'taken', 'due') then return; end if;
   if k in ('me', 'new', 'money') and not coalesce((m.notes ->> k)::boolean, true) then return; end if;
   if (select count(*) from havuyacht.push_queue q where q.member = m.id and q.at > now() - interval '1 hour') >= 200 then return; end if;
   insert into havuyacht.push_queue (member, kind, typ, title, body, url, doc, alive, due) values (m.id, k, ty, left(ti, 90), left(bo, 160), u, d, live, case when k = 'new' then coalesce((select min(q.due) from havuyacht.push_queue q where q.member = m.id and q.kind = 'new' and q.sent_at is null), now() + interval '30 minutes') else now() end);
@@ -123,7 +125,7 @@ end $$;
 create or replace function havuyacht.remind(today date) returns void language plpgsql set search_path = '' as $$ begin
   perform havuyacht.tell(m.id, 'me', 'עד מחר: ' || coalesce(d.body ->> 'title', ''), case when k.mine then 'משימה שלקחת על עצמך' else 'עוד אף אחד לא לקח את זה' end, d.id::text, d.id, 'due')
     from havuyacht.docs d join havuyacht.members m on m.grp = d.grp and m.left_at is null
-    cross join lateral (select coalesce(bool_or(y.member = m.id and y.body ->> 'st' is distinct from 'done'), false) mine, count(*) c from havuyacht.docs y join havuyacht.members z on z.id = y.member and z.left_at is null where y.grp = d.grp and y.deleted_at is null and y.body ->> 'type' = 'claim' and y.body ->> 'of' = d.id::text) k
+    cross join lateral (select coalesce(bool_or(y.member = m.id and y.body ->> 'st' is distinct from 'done'), false) mine, count(*) c from havuyacht.docs y join havuyacht.members z on z.id = y.member and z.left_at is null and not z.ghost where y.grp = d.grp and y.deleted_at is null and y.body ->> 'type' = 'claim' and y.body ->> 'of' = d.id::text) k
     where d.deleted_at is null and d.body ->> 'type' = 'task' and d.body ->> 'due' = (today + 1)::text and (k.mine or k.c = 0);
   perform havuyacht.tell(m.id, 'me', 'ההצבעה מחכה לך', coalesce(d.body ->> 'title', ''), d.id::text, d.id, 'due')
     from havuyacht.docs d join havuyacht.members m on m.grp = d.grp and m.left_at is null and m.id <> d.member

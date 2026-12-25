@@ -7,6 +7,8 @@ create or replace function havuyacht.launch_at() returns timestamptz language sq
 create or replace function havuyacht.tell(who uuid, k text, ti text, bo text, u text, d uuid, ty text, live boolean default true) returns void language plpgsql set search_path = '' as $$ declare m havuyacht.members; pre constant boolean := coalesce(now() < havuyacht.launch_at(), false); begin
   if pre and ty not in ('join', 'back', 'name', 'test', 'launch') then return; end if;
   select * into m from havuyacht.members x where x.id = who and x.left_at is null; if m.id is null or not exists (select 1 from havuyacht.push_subs x where x.member = m.id) then return; end if;
+  -- רוח רפאים לא מקבלת התראות על מה שלא פתוח לה
+  if m.ghost and ty in ('exp', 'pay', 'poll', 'ask', 'fill', 'gear', 'task', 'shop', 'offer', 'pass', 'claim', 'taken', 'due') then return; end if;
   if k in ('me', 'new', 'money') and not coalesce((m.notes ->> k)::boolean, true) then return; end if;
   if (select count(*) from havuyacht.push_queue q where q.member = m.id and q.at > now() - interval '1 hour') >= 200 then return; end if;
   insert into havuyacht.push_queue (member, kind, typ, title, body, url, doc, alive, due) values (m.id, k, ty, left(ti, 90), left(bo, 160), u, d, live, case when k = 'new' and not pre then coalesce((select min(q.due) from havuyacht.push_queue q where q.member = m.id and q.kind = 'new' and q.sent_at is null), now() + interval '30 minutes') else now() end);

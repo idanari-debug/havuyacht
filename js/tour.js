@@ -17,6 +17,7 @@ export const BEATS = [
 
   { k: 'home', tab: 'home', at: '#hero', h: 'זה מסך הבית', d: 'הוא נפתח ראשון. זו היאכטה שלנו, וכל דמות עליה היא מישהו מהחבורה. לידה כתוב כמה ימים נשארו להפלגה.' },
   { k: 'home', tab: 'home', at: '#hero', h: 'נוגעים בדמות', d: 'נפתח כרטיס, ורואים מה באחריות האדם הזה ומה נוסף ממנו. בדמות שלך משנים את השם ואת המראה.', run: async t => { await t.wait(1700); await t.tap('.prs[data-k="m3"]'); await t.wait(500); await t.lit('.panel'); } },
+  { k: 'home', tab: 'home', at: '#hero', h: 'הדמויות מדברות', d: 'כשמישהו מוסיף או לוקח משהו, לידו צף ציור קטן שנפתח למשפט. זה רק כדי להרגיש מה קורה. כל מה שצריך אותך נמצא ברשימה שמתחת, תמיד.', run: async t => { await t.wait(900); document.dispatchEvent(new Event('voice')); } },
   { k: 'home', tab: 'home', at: '#now', h: 'מה מחכה לך', d: 'מתחת ליאכטה יש רשימה של דברים שצריכים אותך. כאן למשל: הצבעה בלי תשובה ממך, וציוד שעוד אף אחד לא מביא. נוגעים בשורה, והמסך שלה נפתח.' },
   { k: 'tools', tab: 'home', at: '.quad', h: 'הצבעות', d: 'ככה מחליטים ביחד, למשל איפה עוגנים בלילה. הכפתור נמצא במסך הבית, מתחת לרשימה.', run: async t => { await t.wait(2300); await t.tap('.quad [data-k=polls]'); await t.lit('.sheetish>.card'); } },
   { k: 'tools', tab: 'polls', at: '.sheetish>.card', h: 'בוחרים תשובה', d: 'נוגעים במה שמעדיפים. הפרצופים מראים מי בחר מה, ואפשר לשנות. בכפתור שלמטה פותחים שאלה חדשה, גם אנונימית.', run: async t => { await t.wait(1500); await t.tap('.opt'); await t.wait(700); await t.lit('.sheetish>.card'); }, then: w => w.vote() },
@@ -29,8 +30,8 @@ export const BEATS = [
   { k: 'money', tab: 'polls', tab1: 'home', at: '.tabs [data-k=money]', h: 'כסף', d: 'בטיול כל פעם מישהו אחר משלם. כאן רושמים מי שילם ועל מה, והאפליקציה מחשבת לבד מי מחזיר למי.', run: visit('money', '.scene') },
   { k: 'money', tab: 'money', at: '.dock .btn', h: 'שילמת על משהו?', d: 'נוגעים ב"הוצאה חדשה", וכותבים כמה ועל מה. למשל: 900 שקלים על דלק.', run: async t => { await t.wait(1500); await t.tap('.dock .btn'); await t.wait(450); await t.lit('.stg'); await t.tap('.cur [data-v=ILS]'); await t.type('[name=s]', '900'); await t.type('.ttlin', 'דלק'); await t.lit('.stg'); }, leaves: 'exp' },
   { k: 'money', tab: 'money', sheet: 'exp', fill: bill, at: '.sect:has([data-n=i])', h: 'על מי זה מתחלק', d: 'על כולם, או רק על מי שהיה שם. 900 שקלים על תשעה אנשים הם 100 לכל אחד. האפליקציה מחלקת לבד.', leaves: 'exp' },
-  { k: 'money', tab: 'money', sheet: 'exp', fill: bill, at: '[data-cta]', h: 'המספר שלך', d: 'אחרי כל הוצאה המספר הגדול מתעדכן. כאן מגיע לך 800, כי שילמת 900 ורק 100 מזה עליך. כשהתשלום הוא של מישהו אחר, כתוב כמה להעביר.', run: async t => { await t.wait(700); await t.tap('[data-cta]'); await t.wait(500); await t.lit('#bal'); }, then: w => w.bill() },
-  { k: 'money', tab: 'money', at: '.sheetish>.rows', h: 'הכל מתקזז לבד', d: 'בינתיים שילמו עוד שניים: מסעדה וסופר. במקום שכולם יחזירו לכולם, האפליקציה מקזזת הכל יחד ומשאירה כמה שפחות העברות. זה מתעדכן אחרי כל הוצאה.', run: async t => { await t.wait(2400); t.more(); await t.wait(500); await t.lit('.smart'); }, then: w => w.more() },
+  { k: 'money', tab: 'money', sheet: 'exp', fill: bill, at: '[data-cta]', h: 'המספר שלך', d: 'אחרי כל הוצאה המספר הגדול מתעדכן. כאן מגיע לך 800, כי שילמת 900 ורק 100 מזה עליך. כשמישהו אחר משלם, הוא יורד.', run: async t => { await t.wait(700); await t.tap('[data-cta]'); await t.wait(500); await t.lit('#bal'); }, then: w => w.bill() },
+  { k: 'money', tab: 'money', at: '.sheetish>.rows', h: 'הכל מתקזז לבד', d: 'בינתיים שילמו עוד שניים: מסעדה וסופר. במקום שכולם יחזירו לכולם, האפליקציה מקזזת הכל יחד ומשאירה כמה שפחות העברות. לא צריך להחזיר אחרי כל הוצאה: סוגרים בסוף, או מתי שנוח.', run: async t => { await t.wait(2400); t.more(); await t.wait(500); await t.lit('.smart'); }, then: w => w.more() },
   { k: 'money', tab: 'money', at: '.sheetish>.rows .it', h: 'סוגרים חשבון', d: 'הכסף עצמו עובר מחוץ לאפליקציה, כמו תמיד. כאן רק מסמנים: מי שהחזיר נוגע ב"העברתי", ומי שקיבל נוגע ב"קיבלתי". סומן בטעות? פותחים את ההעברה ומבטלים.' },
   { k: 'money', tab: 'money', at: '[data-a=kitty]', h: 'קופה משותפת', d: 'כסף שכולם שמים מראש לדלק, לעגינה ולסופר. כאן רושמים כמה נכנס וכמה יצא.' },
 
@@ -57,6 +58,7 @@ export const BEATS = [
 
 // מה שקורה לבד בשלב של "מה חדש". בעדכון חדש מוסיפים כאן הדגמה, ומפנים אליה מ־NEWS בשדה show
 export const SHOW = {
+  voice: async t => { await t.wait(900); document.dispatchEvent(new Event('voice')); },
   anon: async t => { await t.wait(1700); await t.tap('.dock .btn'); await t.wait(450); await t.lit('.sect:has([data-n=an])'); await t.wait(900); await t.tap('[data-n=an] [data-v=anon]'); await t.lit('.sect:has([data-n=an])'); },
   undo: async t => { await t.wait(1900); await t.tap('.sheetish .pc'); await t.wait(500); await t.lit('[data-x=del]'); await t.wait(1300); await t.tap('[data-x=del]'); await t.wait(1500); await t.lit('#bal'); },
   album: async t => { await t.wait(1900); await t.tap('.wall button'); await t.wait(500); await t.lit('.strip'); },

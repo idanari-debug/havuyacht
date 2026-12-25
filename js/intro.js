@@ -71,7 +71,7 @@ export async function intro(root, hero, sea) {
 }
 // מישהו הצטרף כשהאפליקציה פתוחה: נופל לסיפון כמו בפתיחה, והסירה מגיבה
 export function land(hero, ids) {
-  if (!ids.length || calm()) return; const box = hero.querySelector('#boat'), all = [...box.querySelectorAll('.prs')], list = plan(all).filter(a => ids.includes(a.g.dataset.k)); if (!list.length) return; const seated = plan(all).filter(a => !ids.includes(a.g.dataset.k)); seated.forEach(a => { a.k = 1; }); fit([...seated, ...list], .4);
+  if (!ids.length || calm()) return; const box = hero.querySelector('#boat'), all = [...box.querySelectorAll('.prs:not(.gho)')], list = plan(all).filter(a => ids.includes(a.g.dataset.k)); if (!list.length) return; const seated = plan(all).filter(a => !ids.includes(a.g.dataset.k)); seated.forEach(a => { a.k = 1; }); fit([...seated, ...list], .4);
   hold(1); const was = freeze(list.flatMap(a => [a.g, ...parts(a.g)])), tl = gsap.timeline(); list.forEach((a, i) => { const e = fall(tl, a, .15 + i * .4, i, all.indexOf(a.g)); tl.to(box, { scale: .988, duration: .07 }, e).to(box, { scale: 1, duration: .24 }, e + .07); });
   tl.eventCallback('onComplete', () => { tl.kill(); thaw(was); gsap.set(box, { clearProps: 'transform' }); hold(-1); });
 }
