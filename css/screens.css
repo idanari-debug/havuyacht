@@ -124,7 +124,7 @@ li[data-st=preview] .tapme,li[data-st=busy] .tapme,li[data-st=tap] .tapme{displa
 .cnt{position:absolute;top:calc(env(safe-area-inset-top) + 20px);right:20px;z-index:2;pointer-events:none;filter:drop-shadow(0 1px 7px #02384a80)}
 .days{display:flex;align-items:baseline;justify-content:space-between;gap:6px;width:116px;margin:13px 0 0;color:#fff;white-space:nowrap}.days b{font-size:30px;font-weight:800;line-height:1;letter-spacing:-.8px}.days span{font-size:16px;font-weight:700}
 /* עומס זמני בטיקטוק. ובאינסטגרם מציגים את הנגן רק כשנטען, כדי שלא יהבהב */
-.vid[data-src=instagram] iframe{animation:none;opacity:0;transition:opacity .25s}.vid[data-src=instagram][data-ready] iframe{opacity:1}
+.vid[data-src=instagram] iframe{animation:none;opacity:0;transition:opacity .25s}.vid[data-src=instagram][data-ready] iframe{opacity:1}.vid[data-src=instagram] .pst{z-index:0}iframe.still[data-f=instagram]{opacity:0;transition:opacity .25s}iframe.still[data-ok]{opacity:1}li[data-st=outside] .lnk{display:none}.vid[data-src=instagram],.pst{overflow:clip}.vid[data-src=instagram]~.tapme{top:calc(50% + 62px)}
 /* הנגן של טיקטוק גבוה מהמסך, כדי שהשם, הלבבות והכפתורים שלהם לא יציצו מתחת לשלנו. רק אחרי שהסרטון כבר זז: טיקטוק לא מתחילה לבד כשחלק מהנגן מחוץ למסך */
 .vid{overflow:hidden}.vid[data-src=tiktok][data-big] iframe{top:-320px;height:calc(100% + 640px)}
 /* תוצאות חיפוש שירים */

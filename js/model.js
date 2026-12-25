@@ -67,7 +67,7 @@ export const daysTo = (iso, now = new Date()) => { const d = new Date(new Intl.D
 export function link(u) {   // מזהה סרטון מתוך קישור
   let m; try { u = new URL(String(u).trim().match(/https?:\/\/\S+/)[0]); } catch (e) { return null; } const h = u.hostname.replace(/^(www|m)\./, '');
   if (/(^|\.)tiktok\.com$/.test(h)) { m = u.pathname.match(/video\/(\d+)/); return { src: 'tiktok', id: m ? m[1] : null, url: u.origin + u.pathname }; }
-  if (h === 'instagram.com') { m = u.pathname.match(/\/(reels?|p|tv)\/([\w-]+)/); return m ? { src: 'instagram', id: m[2], url: `https://www.instagram.com/${m[1] === 'p' ? 'p' : 'reel'}/${m[2]}/` } : null; }
+  if (h === 'instagram.com' && /^\/share\//.test(u.pathname)) return { src: 'instagram', id: null, url: u.href }; if (h === 'instagram.com') { m = u.pathname.match(/\/(reels?|p|tv)\/([\w-]+)/); return m ? { src: 'instagram', id: m[2], url: `https://www.instagram.com/${m[1] === 'p' ? 'p' : 'reel'}/${m[2]}/` } : null; }
   if (h === 'youtube.com' || h === 'youtu.be') { m = u.href.match(/(?:shorts\/|v=|youtu\.be\/)([\w-]{11})/); return m ? { src: 'youtube', id: m[1], url: 'https://youtu.be/' + m[1] } : null; }
   return null;
 }

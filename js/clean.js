@@ -1,7 +1,7 @@
 // כל רשומה שמגיעה, מהשרת או מגיבוי, עוברת כאן לפני שהיא נכנסת לזיכרון. השרת בודק מי כתב, וכאן בודקים מה כתוב:
 // ערך שלא מתאים לשדה יורד, כדי שרשומה פגומה או זדונית לא תשבש את המסך של כולם. שדה חדש שאינו טקסט? להוסיף כאן.
 import { LOOK } from './people.js';
-const NUM = ['cents', 'eur', 'ils', 'rate', 'need', 'per', 'nights', 'size'], LIST = ['opts', 'fields', 'ids', 'not', 'ppl'], OBJ = ['raw', 'amt', 'look'], TEXT = ['title', 'note', 'artist', 't', 'due', 'at'], WEB = ['url', 'thumb', 'preview', 'apple'], WORD = ['src', 'cat', 'cur', 'mode', 'who', 'st', 'app'];
+const NUM = ['cents', 'eur', 'ils', 'rate', 'need', 'per', 'nights', 'size', 'out'], LIST = ['opts', 'fields', 'ids', 'not', 'ppl'], OBJ = ['raw', 'amt', 'look'], TEXT = ['title', 'note', 'artist', 't', 'due', 'at'], WEB = ['url', 'thumb', 'preview', 'apple'], WORD = ['src', 'cat', 'cur', 'mode', 'who', 'st', 'app'];
 const plain = v => v && typeof v === 'object' && !Array.isArray(v);
 export function clean(x) {
   const d = plain(x) ? { ...x } : {}, drop = (l, ok) => { for (const k of l) if (d[k] != null && !ok(d[k])) delete d[k]; };

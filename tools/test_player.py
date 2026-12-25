@@ -22,7 +22,7 @@ with sync_playwright() as p:
     g.evaluate('log.length=0');to(2);ok(st()=='preview' and n()==1 and 'unMute' not in g.evaluate('log'),'קישור: זז לבד, בלי קול')
     g.evaluate('P.tap()');g.wait_for_timeout(150);ok(st()=='playing' and 'unMute' in g.evaluate('log'),'נגיעה אחת: מתנגן עם קול')
     g.evaluate('P.tap()');g.wait_for_timeout(150);ok(st()=='paused','נגיעה נוספת: עוצר')
-    to(3);ok(v()=={'on':True,'snd':True} and n()==1,'חזרה לקובץ אחרי קישור: הקול נשאר');to(4);ok(st()=='tap' and n()==1,'אינסטגרם: מחכה ללחיצה עליו')
+    to(3);ok(v()=={'on':True,'snd':True} and n()==1,'חזרה לקובץ אחרי קישור: הקול נשאר');to(4);g.wait_for_timeout(1700);ok(st()=='tap' and n()==1,'אינסטגרם: מחכה ללחיצה עליו')
     for i in range(50):g.evaluate(f"r.scrollTo(0,{(i*977)%9000})");g.wait_for_timeout(25)
     g.wait_for_timeout(500);ok(g.evaluate('max')==1,'גלילה מהירה: אף פעם לא שניים')
     to(1);g.evaluate("P.sound(false)");to(3);ok(v()['snd'] is False,'כיבוי קול נשמר');g.evaluate("P.sound(true)")
