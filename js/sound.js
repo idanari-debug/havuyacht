@@ -10,10 +10,14 @@ export function use(ctx) {
   const n = C.sampleRate * 1.3 | 0, b = C.createBuffer(2, n, C.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let y = 0; for (let i = 0; i < n; i++) { y += ((Math.random() * 2 - 1) - y) * .32; d[i] = y * Math.pow(1 - i / n, 3.4); } }
   room = C.createConvolver(); room.buffer = b; const g = C.createGain(); g.gain.value = .55; room.connect(g).connect(bus);
 }
-function wake() { try { if (!C) use(new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' })); if (C.state !== 'running') C.resume(); } catch (e) {} }
+// אייפון: אחרי יציאה מהאפליקציה, נעילה או שיחה, מנוע הצליל הישן עלול להישאר תקוע ולהיראות תקין. לכן אחרי כל חזרה פותחים חדש בנגיעה הראשונה, ואם השעון שלו לא זז, גם בנגיעה הבאה
+let stale = false, watch = 0;
+function wake() { try { if (C && stale) { const o = C; C = null; o.close().catch(() => {}); } stale = false; if (!C) use(new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' })); if (C.state !== 'running') C.resume().catch(() => {}); if (!watch) { const c = C, t = c.currentTime; watch = setTimeout(() => { watch = 0; if (c === C && c.currentTime === t && !document.hidden) stale = true; }, 1200); } } catch (e) {} }
 for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, () => { if (on) wake(); }, { capture: true, passive: true });
-document.addEventListener('visibilitychange', () => { if (C && document.hidden && C.suspend) C.suspend(); });
+document.addEventListener('visibilitychange', () => { if (C && document.hidden) { stale = true; C.suspend().catch(() => {}); } });
 export const ready = () => on && C && C.state === 'running';
+// הנגיעה שמעירה את הצליל נשמעת גם היא: מחכים לו רגע קצר, ורק בתוך נגיעה
+const soon = go => { const run = () => { if (ready() && !hush()) try { go(); } catch (e) {} }; if (ready()) return run(); const u = navigator.userActivation; if (!on || !C || document.hidden || u && !u.isActive) return; const t = Date.now(); C.resume().then(() => { if (Date.now() - t < 350) run(); }).catch(() => {}); };
 const to = (g, wet) => { g.connect(bus); if (wet) { const s = C.createGain(); s.gain.value = wet; g.connect(s).connect(room); } };
 // צליל אחד: תדר, אורך, עוצמה, מתי, לאן מחליק
 function p(f, d, v, t = 0, f2 = 0, wet = .2, sweep = d) { const n = C.currentTime + t + .004, o = C.createOscillator(), g = C.createGain(); o.frequency.setValueAtTime(f, n); if (f2) o.frequency.exponentialRampToValueAtTime(f2, n + sweep); g.gain.setValueAtTime(.0001, n); g.gain.exponentialRampToValueAtTime(v, n + .004); g.gain.exponentialRampToValueAtTime(.0001, n + d); o.connect(g); to(g, wet); o.start(n); o.stop(n + d + .02); }
@@ -34,11 +38,11 @@ const raw = {
   wash(d = 1.8, t = 0) { h(d, .09, t, 700, 320, .5, .4, .5); h(d * .8, .035, t + .1, 2600, 1300, .6, .35, .5); },
   no() { raw.knock(.74, .8); raw.knock(.66, .8, .1); }
 };
-export const S = Object.fromEntries(Object.keys(raw).map(k => [k, (...a) => { if (ready() && !hush()) try { raw[k](...a); } catch (e) {} }]));
+export const S = Object.fromEntries(Object.keys(raw).map(k => [k, (...a) => soon(() => raw[k](...a))]));
 export const bench = (ctx, k, a) => { use(ctx); raw[k](...a); };
 // לכל מקום באפליקציה הצליל של החומר שלו
 const PLACE = { home: () => { raw.bell(.6); raw.wash(.7); }, money: () => raw.coin(), lists: () => raw.winch(4), music: () => raw.needle(), feed: () => raw.shutter(), album: () => raw.shutter(), polls: () => { raw.knock(1); raw.knock(1.25, 1, .09); } };
-export const place = k => { if (!ready() || hush()) return; (PLACE[k] || (() => raw.sail(1, .8)))(); };
+export const place = k => soon(PLACE[k] || (() => raw.sail(1, .8)));
 // צליל לפי הפעולה. מה שלא מופיע כאן מקבל נקישה קלה בעץ
 const DO = { tab: 0, goto: 0, person: 0, spin: 0, tap: 0, full: () => S.shutter(), grid: () => S.sail(0), claim: () => { S.winch(3); S.note(4, .15); }, offerYes: () => { S.winch(3); S.note(4, .15); }, offerNo: () => S.sail(0), react: () => S.plop(.8), vote: () => S.knock(1), pick: () => S.knock(1.6, .5), filt: () => S.knock(1.6, .5), done: b => check(b), bought: b => check(b), shot: () => S.shutter() };
 const check = b => b && b.getAttribute('aria-pressed') === 'true' ? S.sail(0, .7) : (S.note(2), S.note(4, .08), S.note(6, .16));
