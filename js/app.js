@@ -556,11 +556,19 @@ const dockHtml = () => { const n = onDeck().length, w = away().filter(m => m.id 
   return `<section class="hero" id="hero"></section><section class="sheetish dockp"><p class="dkw">זה נפתח ${d} ב־<b>${ltr(h)}</b></p><div class="clk" role="timer" aria-label="הזמן שנשאר">${['שעות', 'דקות', 'שניות'].map((x, i) => `${i ? '<u>:</u>' : ''}<span><b data-c="${i}"></b><small>${x}</small></span>`).join('')}</div><p class="dkc">${n === 1 ? 'הדמות הראשונה כבר על הסיפון' : n ? `${ltr(n)} על הסיפון` : ''}${w.length ? `<span>${n ? ' · ' : ''}${w.length === 1 ? `${w[0]} בדרך` : `עוד ${ltr(w.length)} בדרך`}</span>` : ''}</p>${ask && L('me').some(x => x.by === me()) ? '<button class="btn sun" data-a="pushAsk" data-k="">שיצלצל לי כשזה נפתח</button>' : ''}</section>`; };
 function fillDock() {
   const h = logo(116) + days(), c = $('.cnt', hero); if (c._h !== h) { c._h = h; c.innerHTML = h; } const d = onDeck(), was = aboard; crew($('#boat', hero), d, 8); aboard = new Set([...d.map(p => p.id), me()]);
-  const add = was && !moving() ? d.filter(p => !was.has(p.id)) : []; if (!add.length) return; land(hero, add.map(p => p.id)); toast(add.length === 1 ? `${person(add[0].id).name} על הסיפון` : `${add.length} חדשים על הסיפון`);
+  const add = was && !moving() ? d.filter(p => !was.has(p.id)) : []; if (!add.length) return; land(hero, add.map(p => p.id)); if (add.length > 1) return toast(`${add.length} חדשים על הסיפון`); const id = add[0].id; setTimeout(() => sign(id, `${person(id).name} על הסיפון`, 3200), calm() ? 0 : 1500);
 }
 // בהמתנה הדמויות הן צעצוע: כל אחת קופצת ומשמיעה את הצליל שלה. בדמות שלי מתקנים את המראה
-function dockTap(k) { const gi = [...document.querySelectorAll('#boat .prs')], g = gi.find(e => e.dataset.k === k); snd.S.note(Math.max(0, gi.indexOf(g))); hop(g); if (k === me()) setTimeout(() => { if (dock && !opening && !sheetOpen()) look(); }, 420); else toast(person(k).name); }
-A.behind = k => { if (!api.admin || opening) return; dock = false; behind = true; shown = ''; root.dataset.tab = ''; root.classList.remove('last'); $('#t10') && $('#t10').remove(); A.tab(k || 'home'); };
+// השם צץ מעל הדמות עצמה, כמו שלט קטן, ולא בחלונית ההודעות
+let signT = 0; const unsign = () => { clearTimeout(signT); const e = $('#sign'); if (e) e.remove(); };
+function sign(k, text, ms = 1900) {
+  unsign(); const g = [...document.querySelectorAll('#boat .prs')].find(e => e.dataset.k === k); if (!dock || opening || !g || sheetOpen()) return; const r = (g.querySelector('.hd') || g).getBoundingClientRect(), e = document.createElement('div'); e.id = 'sign'; e.setAttribute('role', 'status'); e.innerHTML = `<b dir="auto">${esc(text)}</b><i></i>`; document.body.append(e);
+  const w = e.offsetWidth, h = e.offsetHeight, c = r.left + r.width / 2, x = Math.max(12, Math.min(innerWidth - w - 12, c - w / 2)); e.style.left = x + 'px'; e.style.top = r.top - h - 9 + 'px'; e.style.setProperty('--p', Math.max(16, Math.min(w - 16, c - x)) + 'px');
+  if (!calm()) e.animate([{ transform: 'translateY(14px) scale(.4)', opacity: 0 }, { transform: 'translateY(-3px) scale(1.05)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: 'cubic-bezier(.22,1,.36,1)' });
+  signT = setTimeout(() => { if (calm()) return unsign(); e.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-6px)' }], { duration: 200, fill: 'forwards' }).onfinish = () => e.remove(); }, ms);
+}
+function dockTap(k) { const gi = [...document.querySelectorAll('#boat .prs')], g = gi.find(e => e.dataset.k === k); snd.S.note(Math.max(0, gi.indexOf(g))); hop(g); if (k === me()) setTimeout(() => { if (dock && !opening && !sheetOpen()) look(); }, 420); else sign(k, person(k).name); }
+A.behind = k => { if (!api.admin || opening) return; unsign(); dock = false; behind = true; shown = ''; root.dataset.tab = ''; root.classList.remove('last'); $('#t10') && $('#t10').remove(); A.tab(k || 'home'); };
 A.front = async () => { if (sheetOpen()) await closeSheet(); music.stop(); behind = false; dock = LN.locked(); tab = 'home'; shown = ''; root.dataset.tab = ''; render(true); if (!dock) openUp(); };
 const behindBar = () => { let b = $('#backs'); if (!behind || screen !== 'main') return b && b.remove(); if (b) return; b = document.createElement('button'); b.id = 'backs'; b.textContent = 'מאחורי הקלעים. חזרה להמתנה'; b.onclick = () => A.front(); document.body.append(b); };
 // מי שנכנס לפני הזמן: דמות, התראות, ומחכים
@@ -581,7 +589,7 @@ function tickDock(still) {
 }
 // הרגע עצמו. עובד גם למי שנכנס מאוחר יותר, וגם למי שהטלפון שלו היה סגור ברקע
 async function openUp() {
-  if (opening) return; opening = true; LN.awake(false); try {
+  if (opening) return; opening = true; unsign(); LN.awake(false); try {
     const net = store.sync().catch(() => {}); if (hero && hero.isConnected) { root.classList.add('off'); await sail(hero, waters); } await Promise.race([net, new Promise(r => setTimeout(r, 1200))]); if (!api.hasSession() || screen !== 'main') return;
     dock = false; behind = false; tab = 'home'; shown = ''; aboard = null; root.dataset.tab = ''; root.classList.remove('off', 'last'); if (hero) $('#boat', hero).style.transform = ''; render(true);
     await intro(root, hero, waters); if (!L('me').some(x => x.by === me())) await new Promise(r => look(r)); if (kv.get('tour') !== '2') await tour(); else render(true);

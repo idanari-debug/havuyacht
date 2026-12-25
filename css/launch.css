@@ -14,3 +14,7 @@ body:has(.wharf) #toast{bottom:calc(env(safe-area-inset-bottom) + 262px)}
 .off #boat{position:absolute}
 /* אייפד ומחשב: בלי תפריט צד, הים על כל המסך והיאכטה באמצע */
 @media (min-width:700px) and (min-height:560px){.wharf .view.v-home{display:block;padding:0;overflow:hidden}.wharf .v-home .hero{position:relative;height:calc(100dvh - 236px)}.wharf .v-home .hero+.sheetish{min-height:0;border-radius:0}.wharf .hero canvas{-webkit-mask:none!important;mask:none!important}#backs{bottom:28px}}
+/* השלט עם השם, בצבע המפרש */
+#sign{position:fixed;z-index:4;max-width:min(240px,100vw - 24px);background:#FFFDF6;color:#08323C;border-radius:12px;padding:6px 14px 7px;font-size:18px;line-height:1.25;box-shadow:0 5px 16px #02384a59;pointer-events:none;transform-origin:var(--p,50%) calc(100% + 8px)}#sign b{display:block;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sign i{position:absolute;bottom:-5px;left:calc(var(--p,50%) - 6px);width:12px;height:12px;background:inherit;border-radius:0 0 3px;transform:rotate(45deg)}.has-sheet #sign{display:none}
+/* שורת המצב של האייפון נצבעת לפי רקע הדף, ומטשטשת את מה שצמוד אליה */
+body:has(.wharf){background:#7ADCDD}.wharf .cnt{top:calc(env(safe-area-inset-top) + 34px)}.wharf #gear{top:calc(env(safe-area-inset-top) + 28px)}
