@@ -128,11 +128,13 @@ const empty = t => `<p class="note">${t}</p>`;
 // ---------- מה מחכה לי ----------
 function todo() {
   const o = toMe().map(([g, f]) => ({ i: g.type, t: esc(g.title), s: `הצעה אישית מאת ${nm(f.by)}`, offer: f.id, a: 'item', k: g.id })), b = book(), a = M.advice(b.net, me()), net = b.net[me()] || 0;
-  // לא מופעלות? נשאר ראשון ברשימה עד שמפעילים. מי שכיבה בעצמו בהגדרות (off) לא מקבל תזכורת
-  if (!DEMO && !SM && /ask|denied/.test(push.state())) o.unshift({ i: 'bell', t: 'ההתראות כבויות', s: push.state() === 'ask' ? 'הוצאה, הצבעה או הצעה אישית לא יגיעו אליך לטלפון' : 'חסומות. ככה פותחים', btn: ['pushAsk', '', push.state() === 'ask' ? 'להפעיל' : 'לפתוח'], a: 'pushAsk', k: '', hot: 1 });
+  // כבויות? כפתור צהוב, ראשון ברשימה, עד שמפעילים. גם אצל מי שכיבה בעצמו: רואים ולא מוקפץ. כיבו רק חלק: שורה אחרונה
+  const ps = DEMO || SM ? '' : push.state(), last = [], mute = ps === 'on' ? NT.filter(([k]) => k !== 'quiet' && (api.notes || {})[k] === false) : [];
+  if (/ask|denied|off/.test(ps) && !push.given()) o.unshift({ i: 'bell', t: 'ההתראות כבויות', s: ps === 'denied' ? 'חסומות. ככה פותחים' : 'הוצאה, הצבעה או הצעה אישית לא יגיעו אליך לטלפון', btn: [ps === 'off' ? 'pushOn' : 'pushAsk', '', ps === 'denied' ? 'לפתוח' : 'להפעיל'], sun: 1, a: ps === 'off' ? 'tab' : 'pushAsk', k: ps === 'off' ? 'sys' : '', hot: 1 });
   if (dev.need() && !SM) o.unshift({ i: 'set', t: 'לבחור סיסמה', s: 'כדי להיכנס גם מאייפד, ממחשב או מטלפון חדש', btn: ['passAsk', '', 'לבחור'], a: 'passAsk', k: '', hot: 1 });
   if (!DEMO && !SM) crewRoom.newbies().forEach(x => o.push({ i: 'card', t: `הצטרפות חדשה: ${esc(x.name)}`, s: 'לוודא שזה לא חשבון כפול', a: 'tab', k: 'crew' }));
   if (!DEMO && !SM) crewRoom.asks().forEach(x => o.push({ i: 'card', t: `${esc(x.name)}: בקשה לחזור לאפליקציה`, s: 'מחכה לאישור שלך', a: 'tab', k: 'crew' }));
+  if (mute.length) last.push({ i: 'bell', t: 'חלק מההתראות כבויות', s: mute.map(x => x[1]).join(', '), btn: ['noteAll', '', 'להדליק'], sun: 1, a: 'tab', k: 'sys' });
   if (alb.broken()) o.push({ i: 'photo', t: 'האלבום נותק מגוגל', s: 'לחיצה אחת מחברת אותו שוב', a: 'albLink', k: '' });
   if (!SM && alb.stuck()) o.push({ i: 'photo', t: alb.stuck() === 1 ? 'קובץ אחד לא עלה לאלבום' : `${alb.stuck()} קבצים לא עלו לאלבום`, s: 'לפרטים ולניסיון נוסף', a: 'tab', k: 'album' });
   if (a.pay.length) o.push({ i: 'money', t: `להעביר ${money(a.pay.reduce((s, x) => s + x.eur, 0))}`, s: a.pay.length === 1 ? 'אל ' + nm(a.pay[0].to) : a.pay.length + ' העברות', a: 'tab', k: 'money' });
@@ -141,7 +143,7 @@ function todo() {
   L('poll').filter(p => !p.closed && !mine('vote', p.id)).forEach(p => o.push({ i: 'poll', t: esc(p.title), s: `הצביעו ${of('vote', p.id).length} מתוך ${here().length}`, a: 'tab', k: 'polls' }));
   const g = L('gear').filter(x => free(x) && !pending(x)).sort(newest); if (g.length) o.push({ i: 'lists', t: `חסר ${esc(g[0].title)}`, s: `${reqBy(g[0].by)}${g.length === 2 ? ', ויש עוד אחד פנוי' : g.length > 2 ? `, ויש עוד ${g.length - 1} פנויים` : ''}`, art: pictOf(g[0]), btn: ['claim', g[0].id, 'עליי'], a: 'goto', k: 'lists|gear' });
   const t = L('task').filter(x => { const c = mine('claim', x.id); return c && c.st !== 'done'; }); t.forEach(x => o.push({ i: 'lists', t: esc(x.title), s: 'משימה שלקחת', a: 'goto', k: 'lists|task' }));
-  return o;
+  return o.concat(last);
 }
 const act = () => [...L('song').map(x => [x, `שיר חדש, ${esc(x.title)}`, 'music']), ...L('reel').map(x => [x, `סרטון ${({ shoot: 'לצילום', eat: 'של אוכל', do: 'לעשות' })[x.cat]}`, 'feed']), ...L('gear').map(x => [x, `צריך ${esc(x.title)}`, 'lists']), ...L('exp').map(x => [x, `הוצאה חדשה, ${esc(x.title)}`, 'money']), ...L('claim').map(x => { const g = store.get(x.of); return g && [x, `${esc(g.title)}, ${x.st === 'done' ? 'סגור' : 'עליי'}`, 'lists']; }).filter(Boolean), ...alb.news(), ...L('say').map(x => { const g = store.get(x.of) || alb.nameOf(x.of) && { type: 'photo' }; return g && [x, `"${esc(x.t.length > 40 ? x.t.slice(0, 40) + '…' : x.t)}"`, { song: 'music', reel: 'feed', photo: 'album' }[g.type] || 'home']; }).filter(Boolean)].filter(x => x[0].by !== me()).sort((a, b) => newest(a[0], b[0])).slice(0, 4);
 
@@ -150,7 +152,7 @@ const act = () => [...L('song').map(x => [x, `שיר חדש, ${esc(x.title)}`, '
 const days = () => { const d = M.daysTo(START), n = 1 - d, [a, b] = d > 1 ? [ltr(d), 'ימים ליוון'] : d === 1 ? ['מחר', 'מפליגים'] : n < 9 ? [`יום ${ltr(n)}`, 'בים'] : ['היה חלום', '']; return `<p class="days"><b>${a}</b>${b ? `<span>${b}</span>` : ''}</p>`; };
 // התראות. מוצג רק מה שבאמת פועל בטלפון הזה
 const NT = [['me', 'מה שנוגע אליי', 'הצעה אישית, הצבעה, תגובה למה שהוספתי. מיד'], ['money', 'כסף', 'הוצאה או העברה שאני חלק ממנה. מיד'], ['new', 'דברים חדשים', 'שירים, סרטונים ורשימות. יחד, אחרי חצי שעה'], ['quiet', 'שקט בלילה', 'מ־23:00 עד 8:00 שום דבר לא מצלצל, והכל מגיע בבוקר']];
-// בקשת ההתראות: מיד אחרי הסיור הראשון, ואחר כך פעם ביום עד שמפעילים (דנדול, 24.12.2026: קריטי, לדחוף להפעיל)
+// בקשת ההתראות: מיד אחרי הסיור הראשון, ואחר כך בכל כניסה באייפון, עד שמפעילים בפעם הראשונה (דנדול, 25.12.2026). הפעילו פעם אחת וכיבו: לא קופץ יותר, רק הכפתור הצהוב בבית. באייפד ובמחשב פעם ביום
 // קודם מסך שלנו ורק אחריו החלון של האייפון: מי שמסרב שם נחסם, ואפשר לפתוח רק מההגדרות
 const PEEK0 = [['מישהו חדש על הסיפון', 'עכשיו'], ['עוד 10 דקות', 'כדאי להיות ליד הטלפון'], ['זה נפתח', '']];
 const PEEK = [['הוצאה חדשה: דלק', 'חלקך 100 ₪'], ['הצעה אישית', 'פותחן יין. לקחת על עצמך?'], ['הצבעה מחכה לך', 'איפה עוגנים בלילה הראשון?']];
@@ -173,8 +175,10 @@ function askPush(now) {
     };
   }, () => { if (/ask|denied/.test(push.state())) later(); render(true); });
 }
-// now: מיד אחרי הסיור. אחרת לכל היותר פעם ביום, ולא כשנכנסו מהתראה או באמצע משהו
-const nudge = now => { if (DEMO || dock || screen !== 'main' || touring || sheetOpen() || push.wanted || push.given() || !/ask|denied/.test(push.state()) || !now && +kv.get('later') > Date.now()) return; askPush(now); };
+// now: מיד אחרי הסיור. לא כשנכנסו מהתראה או באמצע משהו
+let rang = 0, hid = 0; const nudge = now => { if (DEMO || dock || screen !== 'main' || touring || sheetOpen() || push.wanted || !push.must() || !now && !/iPhone/.test(navigator.userAgent) && +kv.get('later') > Date.now()) return; rang = Date.now(); askPush(now); };
+// חזרה מהרקע אחרי דקה ומעלה היא כניסה. לא באמצע סרטון או כתיבה, ולא יותר מפעם בחמש דקות
+document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); return; } if (!hid || Date.now() - hid < 6e4 || Date.now() - rang < 3e5) return; setTimeout(() => { if (!document.hidden && !moving() && !(tab === 'feed' && F.fv !== 'grid') && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName)) nudge(); }, 900); });
 function notesBox() {
   const t = push.state(), say = x => `<h2>התראות</h2><p class="mut" data-a="note">${x}</p>`; if (t === 'demo') return say('בדגם אין התראות. באפליקציה האמיתית מפעילים אותן כאן.'); if (t === 'symbol') return say('ההתראות פועלות רק כשנכנסים מהסמל במסך הבית.'); if (t === 'none') return say('המכשיר הזה לא תומך בהתראות. באייפון צריך מערכת 16.4 ומעלה.');
   if (t === 'denied') return say(D.isIos ? `ההתראות חסומות ${HB}. פותחים את ההגדרות של ${HW}, התראות, Havuyacht, ומאשרים.` : 'ההתראות חסומות בדפדפן. לוחצים על הסמל שליד כתובת האתר ומאשרים התראות.'); if (t !== 'on') return `<h2>התראות</h2><button class="btn pri" data-a="pushOn" data-k="">להפעיל התראות</button>`;
@@ -195,7 +199,7 @@ const V = {
     if (dock) return dockHtml();
     const t = todo();
     return `<section class="hero" id="hero"></section>
-    <section class="sheetish">${state()}<div id="now"><h2>מה מחכה לך</h2>${t.length ? `<ul class="rows">${t.map(x => `<li class="it ${x.offer ? 'ofr' : ''} ${x.hot ? 'hotn' : ''}"><button class="bodyb" data-a="${x.a}" data-k="${x.k}"><b>${x.t}</b><small>${x.s}</small></button>${x.offer ? `<span class="yn"><button class="btn pri sm" data-a="offerYes" data-k="${x.offer}">עליי</button><button class="btn sm" data-a="offerNo" data-k="${x.offer}">לא הפעם</button></span>` : x.btn ? `<button class="btn pri sm" data-a="${x.btn[0]}" data-k="${x.btn[1]}">${x.btn[2]}</button>` : `<span class="lead">${ic(x.i)}</span>`}</li>`).join('')}</ul>` : '<p class="calm">הכל סגור. אין משהו שמחכה לך.</p>'}</div>
+    <section class="sheetish">${state()}<div id="now"><h2>מה מחכה לך</h2>${t.length ? `<ul class="rows">${t.map(x => `<li class="it ${x.offer ? 'ofr' : ''} ${x.hot ? 'hotn' : ''}"><button class="bodyb" data-a="${x.a}" data-k="${x.k}"><b>${x.t}</b><small>${x.s}</small></button>${x.offer ? `<span class="yn"><button class="btn pri sm" data-a="offerYes" data-k="${x.offer}">עליי</button><button class="btn sm" data-a="offerNo" data-k="${x.offer}">לא הפעם</button></span>` : x.btn ? `<button class="btn ${x.sun ? 'sun' : 'pri'} sm" data-a="${x.btn[0]}" data-k="${x.btn[1]}">${x.btn[2]}</button>` : `<span class="lead">${ic(x.i)}</span>`}</li>`).join('')}</ul>` : '<p class="calm">הכל סגור. אין משהו שמחכה לך.</p>'}</div>
     <div class="quad">${[['polls', 'הצבעות'], ['album', 'אלבום'], ...(ASK && !SM ? [['docs', 'פרטים']] : [])].map(([k, n]) => `<button data-a="tab" data-k="${k}">${MINI[k]}<span>${n}</span></button>`).join('')}</div>
     ${act().length ? '<h2>מה קרה</h2>' : ''}<ul class="log">${act().map(([x, s, k]) => `<li><button data-a="tab" data-k="${k}">${face(person(x.by).look, 36)}<span><b>${esc(person(x.by).name)}:</b> ${s}<small>${ago(x.at)}</small></span></button></li>`).join('')}</ul></section>`;
   },
@@ -529,6 +533,7 @@ const A = {
   async note(k) {
     if (!k) return; const on = (api.notes || {})[k] !== false; let r; try { r = await api.manage('notes', { k, on: !on }); } catch (e) { return toast(e.message); } api.setNotes(r.notes); render(true); const w = root.querySelector(`[data-a=note][data-k="${k}"] .sw`); try { w.animate([{ transform: `translateX(${on ? -20 : 20}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.3,1.35,.5,1)', pseudoElement: '::after' }); } catch (e) {}
   },
+  async noteAll() { try { for (const [k] of NT) if (k !== 'quiet' && (api.notes || {})[k] === false) api.setNotes((await api.manage('notes', { k, on: true })).notes); toast('הכל דלוק'); } catch (e) { toast(e.message); } render(true); },
   async pushOn() { try { await push.on(); } catch (e) { toast(e.message); } render(true); },
   async pushOff() { if (await confirmSheet('לכבות את ההתראות?', 'רק במכשיר הזה. אפשר להפעיל שוב מתי שרוצים.', 'לכבות')) { await push.off().catch(() => {}); render(true); } },
   async pushTest() { try { await push.test(); toast('נשלחה. אפשר לנעול את הטלפון ולחכות רגע'); } catch (e) { toast(e.message); } },
@@ -552,8 +557,8 @@ root.addEventListener('submit', async e => { e.preventDefault(); if (!DEMO) { if
 // ---------- ההמתנה להשקה (js/launch.js, css/launch.css) ----------
 // dock: נעול, רואים רק את היאכטה. מי שמנהל יכול להיכנס מאחורי הקלעים, כי רק אצלו מאשרים חזרה לחשבון ומאחדים כפולים
 const away = () => here().filter(m => !L('me').some(x => x.by === m.id));
-const dockHtml = () => { const n = onDeck().length, w = away().filter(m => m.id !== me()).map(m => esc(m.name)), [d, h] = LN.when(), ask = !DEMO && /ask|denied/.test(push.state());
-  return `<section class="hero" id="hero"></section><section class="sheetish dockp"><p class="dkw">זה נפתח ${d} ב־<b>${ltr(h)}</b></p><div class="clk" role="timer" aria-label="הזמן שנשאר">${['שעות', 'דקות', 'שניות'].map((x, i) => `${i ? '<u>:</u>' : ''}<span><b data-c="${i}"></b><small>${x}</small></span>`).join('')}</div><p class="dkc">${n === 1 ? 'הדמות הראשונה כבר על הסיפון' : n ? `${ltr(n)} על הסיפון` : ''}${w.length ? `<span>${n ? ' · ' : ''}${w.length === 1 ? `${w[0]} בדרך` : `עוד ${ltr(w.length)} בדרך`}</span>` : ''}</p>${ask && L('me').some(x => x.by === me()) ? '<button class="btn sun" data-a="pushAsk" data-k="">שיצלצל לי כשזה נפתח</button>' : ''}</section>`; };
+const dockHtml = () => { const n = onDeck().length, w = away().filter(m => m.id !== me()).map(m => esc(m.name)), [d, h] = LN.when(), ps = DEMO ? '' : push.state(), ask = /ask|denied|off/.test(ps) && !push.given();
+  return `<section class="hero" id="hero"></section><section class="sheetish dockp"><p class="dkw">זה נפתח ${d} ב־<b>${ltr(h)}</b></p><div class="clk" role="timer" aria-label="הזמן שנשאר">${['שעות', 'דקות', 'שניות'].map((x, i) => `${i ? '<u>:</u>' : ''}<span><b data-c="${i}"></b><small>${x}</small></span>`).join('')}</div><p class="dkc">${n === 1 ? 'הדמות הראשונה כבר על הסיפון' : n ? `${ltr(n)} על הסיפון` : ''}${w.length ? `<span>${n ? ' · ' : ''}${w.length === 1 ? `${w[0]} בדרך` : `עוד ${ltr(w.length)} בדרך`}</span>` : ''}</p>${ask && L('me').some(x => x.by === me()) ? `<button class="btn sun" data-a="${ps === 'off' ? 'pushOn' : 'pushAsk'}" data-k="">שיצלצל לי כשזה נפתח</button>` : ''}</section>`; };
 function fillDock() {
   const h = logo(116) + days(), c = $('.cnt', hero); if (c._h !== h) { c._h = h; c.innerHTML = h; } const d = onDeck(), was = aboard; crew($('#boat', hero), d, 8); aboard = new Set([...d.map(p => p.id), me()]);
   const add = was && !moving() ? d.filter(p => !was.has(p.id)) : []; if (!add.length) return; land(hero, add.map(p => p.id)); if (add.length > 1) return toast(`${add.length} חדשים על הסיפון`); const id = add[0].id; setTimeout(() => sign(id, `${person(id).name} על הסיפון`, 3200), calm() ? 0 : 1500);
@@ -575,11 +580,11 @@ const behindBar = () => { let b = $('#backs'); if (!behind || screen !== 'main')
 async function waitIn(quiet) {
   kv.set('wait', 1);
   if (!DEMO) { push.keep().then(() => { if (dock) render(); }); if (push.wanted) openWanted(); } if (!dock) return;
-  if (first || !L('me').some(x => x.by === me())) { first = false; look(() => { render(true); if (!DEMO && /ask|denied/.test(push.state()) || DEMO && window.__launch) setTimeout(() => { if (dock && !sheetOpen() && LN.left() > 15000) { rang = Date.now(); askPush(true); } }, 500); }); }
+  if (first || !L('me').some(x => x.by === me())) { first = false; look(() => { render(true); if (!DEMO && push.must() || DEMO && window.__launch) setTimeout(() => { if (dock && !sheetOpen() && LN.left() > 15000) { rang = Date.now(); askPush(true); } }, 500); }); }
   else { if (!quiet) await intro(root, hero, waters); if (dev.need() && dock && !opening && LN.left() > 15000) await pw(); ringMe(); }
 }
 // מי שעוד לא הפעיל התראות: בהמתנה זה הדבר הראשון שרואים, בכל כניסה וגם בחזרה מהרקע, ולא יותר מפעם בחמש דקות
-let rang = 0; const ringMe = () => { if (DEMO || !dock || opening || moving() || sheetOpen() || LN.left() < 30000 || Date.now() - rang < 3e5 || !/ask|denied/.test(push.state()) || push.given() || !L('me').some(x => x.by === me())) return; rang = Date.now(); askPush(true); };
+const ringMe = () => { if (DEMO || !dock || opening || moving() || sheetOpen() || LN.left() < 30000 || Date.now() - rang < 3e5 || !push.must() || !L('me').some(x => x.by === me())) return; rang = Date.now(); askPush(true); };
 // השעון. ספרה שמתחלפת מחליקה, ובעשר השניות האחרונות הסיפון סופר יחד
 let lastN = 0; const calling = () => dock && screen === 'main' && !opening;
 function tickDock(still) {

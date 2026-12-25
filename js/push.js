@@ -12,7 +12,7 @@ const raw = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), 
 async function subscribe() {
   const r = await reg(); let s = await r.pushManager.getSubscription();
   if (!s) { let j; try { j = await (await fetch(`${CONFIG.url}/functions/v1/${CONFIG.table}-push`, { method: 'POST', headers: { apikey: CONFIG.key, 'Content-Type': 'application/json' }, body: '{"a":"key"}' })).json(); } catch (e) { throw new Error('אין חיבור לרשת'); } if (!j.pub) throw new Error('ההתראות עוד לא זמינות'); s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw(j.pub) }); }
-  const x = s.toJSON(); await api.manage('push_on', { endpoint: x.endpoint, p256dh: x.keys.p256dh.replace(/=+$/, ''), auth: x.keys.auth.replace(/=+$/, '') }); set(api.userId());
+  const x = s.toJSON(); await api.manage('push_on', { endpoint: x.endpoint, p256dh: x.keys.p256dh.replace(/=+$/, ''), auth: x.keys.auth.replace(/=+$/, '') }); set(api.userId()); try { localStorage.setItem(K + '.had', '1'); } catch (e) {}
 }
 export async function on(hush) {   // חייב להתחיל ישר מהלחיצה, אחרת האייפון לא מציג את הבקשה
   const p = await Notification.requestPermission(); if (p !== 'granted') { if (!hush) toast(p === 'denied' ? 'ההתראות נחסמו בהגדרות האייפון' : 'לא הופעל'); return false; }
@@ -23,6 +23,9 @@ export const test = () => api.manage('push_test', {});
 // בכל פתיחה: הטלפון עדיין רשום, ורשום על מי שמחובר עכשיו
 // אושר בהגדרות האייפון, אבל הטלפון עוד לא נרשם (get ריק): משלימים לבד, בלי לשאול שוב
 export const given = () => state() === 'ask' && Notification.permission === 'granted';
+// הופעלו פעם במכשיר הזה? מי שכיבה אחר כך, כאן או בהגדרות האייפון, בחר בזה: לא מקפיצים לו, רק כפתור בבית
+export const had = () => { try { return !!(get() || localStorage.getItem(K + '.had')); } catch (e) { return false; } };
+export const must = () => /ask|denied/.test(state()) && !given() && !had();
 export async function keep() { if (state() === 'on' || given()) try { await subscribe(); } catch (e) { console.warn('push', e.message); } }
 // הטלפון נותק מהחשבון: לא ממשיכים לקבל עליו כלום
 export async function drop() { if (!can || !get()) return; try { const s = await (await reg()).pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch (e) {} set(null); }

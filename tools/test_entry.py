@@ -29,7 +29,7 @@ try:
         b=C.launch(p);er=[]
         def phone(url,icon=True,ua=UA):
             c=b.new_context(viewport={'width':390,'height':844},device_scale_factor=2,has_touch=True,is_mobile=True,user_agent=ua,service_workers='block',locale='he-IL',timezone_id='Asia/Jerusalem',permissions=['clipboard-read','clipboard-write'],reduced_motion='reduce')
-            c.add_init_script("try{localStorage.setItem('havuyacht-live.later','9999999999999')}catch(e){}")   # בקשת ההתראות נבדקת ב־test_notes.py
+            c.add_init_script("try{localStorage.setItem('havuyacht-live.push.had','1')}catch(e){}")   # בקשת ההתראות נבדקת ב־test_notes.py
             c.add_init_script("Object.defineProperty(navigator,'maxTouchPoints',{value:%d})"%(0 if ua.endswith(' ') else 5))
             if icon:c.add_init_script("Object.defineProperty(navigator,'standalone',{value:true})")
             c.route('**/rest/v1/rpc/**',rpc);c.route('**/functions/v1/**',lambda r:r.fulfill(content_type='application/json',headers=H,body='{}'));c.route('**/wa.me/**',lambda r:r.fulfill(body='wa'))
