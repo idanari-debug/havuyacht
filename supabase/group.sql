@@ -113,6 +113,8 @@ do $do$ begin
 end $do$;
 revoke all on all functions in schema havuyacht from public, anon, authenticated;
 
+-- הצבעה מתוזמנת (open) שהשעה שלה עוד לא הגיעה. השוואת טקסט ולא המרה לתאריך: ערך משובש של מישהו אחד לא יכול להפיל את הרשימה של כולם
+create or replace function havuyacht.waits(b jsonb) returns boolean language sql stable set search_path = '' as $$ select coalesce(b ->> 'type' = 'poll' and b ->> 'open' ~ '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$' and b ->> 'open' > to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), false) $$;
 create or replace function public.havuyacht_call(a text, t text default null, b jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare m havuyacht.members; g havuyacht.groups; o havuyacht.members; w havuyacht.backs; tok text; r jsonb; d havuyacht.docs; n int; nm text; mg record; dv uuid;
@@ -201,10 +203,12 @@ begin
       'members', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) || case when x.left_at is not null then jsonb_build_object('left', true, 'counted', x.counted) when x.ghost then '{"left": true, "counted": false, "ghost": true}' else '{}' end || case when x.left_at is null and exists (select 1 from havuyacht.devices y where y.member = x.id and y.seen > now() - interval '75 seconds') then '{"on": true}'::jsonb else '{}' end || case when g.owner = m.id then jsonb_build_object('old', x.olds) else '{}' end order by x.created_at), '[]') from havuyacht.members x where x.grp = m.grp),
       'me', m.id, 'my', m.name, 'pass', m.pass is not null, 'notes', m.notes, 'closed', g.closed, 'rate', (select jsonb_build_object('v', x.v, 'day', x.day) from havuyacht.rates x order by x.day desc limit 1), 'admin', g.owner = m.id,
       'backs', case when g.owner = m.id then (select coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'member', y.member, 'pin', y.pin, 'at', y.at) order by y.at), '[]') from havuyacht.backs y join havuyacht.members x on x.id = y.member where x.grp = m.grp and x.left_at is null and y.state = 'wait' and y.at > now() - interval '3 days') else '[]' end,
-      'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'body', case when x.hid then jsonb_build_object('type', 'vote', 'of', x.body -> 'of', 'opt', x.body -> 'opt') else x.body || jsonb_build_object('by', x.member) end, 'updated_at', case when x.hid then to_jsonb(encode(sha256(convert_to(g.code_hash || x.id::text || x.updated_at::text, 'UTF8')), 'hex')) else to_jsonb(x.updated_at) end, 'deleted_at', x.deleted_at) order by x.id), '[]') from (select y.*, (y.member <> m.id and y.body ->> 'type' = 'vote' and exists (select 1 from havuyacht.docs q where q.grp = m.grp and q.id::text = y.body ->> 'of' and q.body ->> 'anon' = 'true')) hid from havuyacht.docs y where y.grp = m.grp
+      'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'body', case when x.hid then jsonb_build_object('type', 'vote', 'of', x.body -> 'of', 'opt', x.body -> 'opt') || case when x.body ? 'picks' then jsonb_build_object('picks', x.body -> 'picks') else '{}' end else x.body || jsonb_build_object('by', x.member) end, 'updated_at', case when x.hid then to_jsonb(encode(sha256(convert_to(g.code_hash || x.id::text || x.updated_at::text, 'UTF8')), 'hex')) else to_jsonb(x.updated_at) end, 'deleted_at', x.deleted_at) order by x.id), '[]') from (select y.*, (y.member <> m.id and y.body ->> 'type' = 'vote' and exists (select 1 from havuyacht.docs q where q.grp = m.grp and q.id::text = y.body ->> 'of' and q.body ->> 'anon' = 'true')) hid from havuyacht.docs y where y.grp = m.grp
         -- הצבעה אנונימית: כל אחד מקבל את הקול שלו, ומהאחרים רק מה נבחר, בלי מי ובלי מתי (hid)
         -- פרטים אישיים (fill) יוצאים מהשרת רק אל מי שמילא ואל מי שביקש
         and (y.body ->> 'type' is distinct from 'fill' or y.member = m.id or exists (select 1 from havuyacht.docs q where q.grp = m.grp and q.member = m.id and q.body ->> 'type' = 'ask' and q.id::text = y.body ->> 'of'))
+        -- הצבעה מתוזמנת נמסרת רק למי שיצר אותה, עד השעה שלה
+        and (y.member = m.id or not havuyacht.waits(y.body))
         order by y.id limit 1000 offset greatest(0, coalesce((b ->> 'off')::int, 0))) x));
   end if;
   if a = 'put' then

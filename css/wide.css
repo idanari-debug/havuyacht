@@ -45,3 +45,5 @@
 @media (hover:hover){.btn:hover,.row:hover,.tile:hover,.quad button:hover,.it:has(.bodyb):hover{filter:brightness(1.05)}.tabs button:hover{color:var(--ink)}.tabs.dk button:hover{color:#fff}}
 .arw{display:none}
 @media (hover:hover) and (min-width:700px){.arw{position:absolute;z-index:4;top:42%;display:grid;width:52px;height:52px;place-items:center;border-radius:50%;background:#03181e99;color:#fff}.arw.nx{left:18px}.arw.pv0{right:18px}.arw.nx .ic{transform:scaleX(-1)}.arw:disabled{opacity:0}}
+
+@media (min-width:1100px) and (min-height:560px){.tabs .bdg{position:static;margin-inline-start:auto}}

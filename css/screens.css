@@ -235,3 +235,14 @@ li.got .tapme{display:none!important}
 .hotn{box-shadow:inset 0 0 0 2px var(--sun);border-radius:18px}
 
 #kO,#kP{display:contents}#kO[hidden],#kP[hidden]{display:none}#kP .ppl{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));margin:0;padding:4px 0;overflow:visible;row-gap:10px}#kP .ppl button{width:auto}.opt>.av{flex:none}
+
+/* מי מביא: השאלה בכרטיס הפריט, ומתחתיה תמיד תשובה אחת ברורה */
+.wq{font-size:17px;font-weight:800;margin:0}.wn{margin:0;background:var(--card);border:1px dashed #8FA9B0;border-radius:18px;padding:14px;font-weight:600}
+/* הצבעות. עיגול: תשובה אחת. ריבוע: אפשר כמה */
+.pcard .rule{margin:-6px 0 0;font-size:15px;font-weight:600;color:var(--mut)}.rule i{font-style:normal;display:block;color:var(--acc)}
+.mk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid #7E9CA4;display:grid;place-items:center;text-decoration:none;background:var(--card)}.mk .ic{width:16px;height:16px;stroke-width:4;color:#0000}.mny .mk{border-radius:7px}.opt[aria-pressed=true] .mk{background:var(--acc);border-color:var(--acc)}.opt[aria-pressed=true] .mk .ic{color:var(--on-acc)}.card.shut .opt:not([aria-pressed=true]) .mk{visibility:hidden}
+.later{border:2px dashed #7E9CA4}.when{display:flex;align-items:center;gap:10px;margin:0}.when .ic{width:30px;height:30px;color:var(--acc);flex:none}.when span{display:grid}.when small{color:var(--mut)}.pre{display:flex;flex-wrap:wrap;gap:6px;margin:0}.pre span{background:var(--bg);border-radius:10px;padding:5px 11px;font-weight:600;font-size:15px}
+.setc{background:var(--card);border:1px solid var(--line);border-radius:18px;display:grid}.setr{display:grid;gap:8px;padding:14px;min-width:0}.setr+.setr{border-top:1px solid var(--line)}.setr .seg{margin:0;background:var(--bg)}.setr small{color:var(--mut);font-size:15px;line-height:1.35}.dtt{display:grid;grid-template-columns:1.35fr 1fr;gap:8px}.dtt[hidden]{display:none}.dtt .dt{margin:0;min-width:0}
+/* מספרים בתפריט. כתום: יש חדש או שביקשו ממני. שקט: כבר ראיתי, ועדיין פתוח. נקודה: כסף */
+.bsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.bdg{position:absolute;top:0;inset-inline-start:calc(50% + 8px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;line-height:1;background:#D5E3E6;color:#34545C;box-shadow:0 0 0 2px var(--card);pointer-events:none}.bdg.hot{background:var(--hot);color:#3A0D00}.bdg.dot{min-width:11px;width:11px;height:11px;padding:0;top:5px}.tabs.dk .bdg{box-shadow:0 0 0 2px #03181E}
+.quad button{position:relative}.quad .bdg{top:12px;inset-inline-start:calc(50% + 20px);font-size:13px;min-width:23px;height:23px;border-radius:12px}#seg .bdg{position:static;display:inline-grid;margin-inline-start:6px;box-shadow:none;vertical-align:1px}

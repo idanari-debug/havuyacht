@@ -76,10 +76,10 @@ try:
         # כסף: מי שעזב
         a.evaluate("k=>{}",0);ids=dict(x.split('|') for x in sql("select name||'|'||id from havuyacht.members").split('\n'))
         a.click('.tabs [data-k=money]');a.click('.dock .btn');a.wait_for_timeout(500);a.fill('[name=s]','300');a.fill('[name=t]','דלק');a.click('[data-n=cur] [data-v=ILS]');a.click('[data-cta]');a.wait_for_timeout(1200)
-        i2.click('.tabs [data-k=lists]');i2.wait_for_timeout(500);i2.click('.dock .btn');i2.wait_for_timeout(500);i2.fill('[name=t]','רמקול');i2.click('[data-cta]');i2.wait_for_timeout(1000);i2.get_by_role('button',name='עליי').last.click();i2.wait_for_timeout(2200);sync(a)
+        i2.click('.tabs [data-k=lists]');i2.wait_for_timeout(500);i2.click('.dock .btn');i2.wait_for_timeout(500);i2.fill('[name=t]','רמקול');i2.click('[data-cta]');i2.wait_for_timeout(1000);i2.get_by_role('button',name='אני אביא').last.click();i2.wait_for_timeout(2200);sync(a)
         a.click('.tabs [data-k=money]');a.wait_for_timeout(400);ok('200' in a.inner_text('#bal'),'שלושה: מגיע למנהל 200')
         def crew():a.click('.tabs [data-k=home]');a.click('#gear');a.wait_for_timeout(400);a.click('[data-k=crew]');a.wait_for_timeout(500)
-        crew();tap(a,'נועה');s(a,'one');tap(a,'להסיר מהחבורה');s(a,'leave');a.click('[data-w="1"]');a.wait_for_timeout(1500);s(a,'left');a.click('.tabs [data-k=money]');a.wait_for_timeout(400);ok('200' in a.inner_text('#bal'),'עזבה ונשארה בחישוב: 200');a.click('.tabs [data-k=lists]');a.wait_for_timeout(400);ok(a.get_by_role('button',name='עליי').count()>0,'מה שלקחה חזר להיות פנוי')
+        crew();tap(a,'נועה');s(a,'one');tap(a,'להסיר מהחבורה');s(a,'leave');a.click('[data-w="1"]');a.wait_for_timeout(1500);s(a,'left');a.click('.tabs [data-k=money]');a.wait_for_timeout(400);ok('200' in a.inner_text('#bal'),'עזבה ונשארה בחישוב: 200');a.click('.tabs [data-k=lists]');a.wait_for_timeout(400);ok(a.get_by_role('button',name='אני אביא').count()>0,'מה שלקחה חזר להיות פנוי')
         sync(i2);ok(v(i2)=='login','אין לה גישה')
         crew();tap(a,'נועה');tap(a,'להחזיר לחבורה');tap(a,'נועה');tap(a,'להסיר מהחבורה');a.click('[data-w="0"]');a.wait_for_timeout(1500);a.click('.tabs [data-k=money]');a.wait_for_timeout(400);ok('150' in a.inner_text('#bal'),'לא באה לטיול: מתחלק בין שניים, 150');ok(sql("select count(*) from havuyacht.docs where deleted_at is null and body->>'type'='gear'")=='1','שום רישום לא נמחק')
         a.click('.tabs [data-k=home]');a.wait_for_timeout(500);ok(a.locator('.hero .prs').count()==2,'על הסיפון נשארו שניים')

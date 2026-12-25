@@ -20,7 +20,7 @@ export const BEATS = [
   { k: 'home', tab: 'home', at: '#hero', h: 'הדמויות מדברות', d: 'כשמישהו מוסיף או לוקח משהו, לידו צף ציור קטן שנפתח למשפט. זה רק כדי להרגיש מה קורה. כל מה שצריך אותך נמצא ברשימה שמתחת, תמיד.', run: async t => { await t.wait(900); document.dispatchEvent(new Event('voice')); } },
   { k: 'home', tab: 'home', at: '#now', h: 'מה מחכה לך', d: 'מתחת ליאכטה יש רשימה של דברים שצריכים אותך. כאן למשל: הצבעה בלי תשובה ממך, וציוד שעוד אף אחד לא מביא. נוגעים בשורה, והמסך שלה נפתח.' },
   { k: 'tools', tab: 'home', at: '.quad', h: 'הצבעות', d: 'ככה מחליטים ביחד, למשל איפה עוגנים בלילה. הכפתור נמצא במסך הבית, מתחת לרשימה.', run: async t => { await t.wait(2300); await t.tap('.quad [data-k=polls]'); await t.lit('.sheetish>.card'); } },
-  { k: 'tools', tab: 'polls', at: '.sheetish>.card', h: 'בוחרים תשובה', d: 'נוגעים במה שמעדיפים. הפרצופים מראים מי בחר מה, ואפשר לשנות. בכפתור שלמטה פותחים שאלה חדשה, גם אנונימית.', run: async t => { await t.wait(1500); await t.tap('.opt'); await t.wait(700); await t.lit('.sheetish>.card'); }, then: w => w.vote() },
+  { k: 'tools', tab: 'polls', at: '.sheetish>.card', h: 'בוחרים תשובה', d: 'נוגעים במה שמעדיפים. הפרצופים מראים מי בחר מה, ואפשר לשנות. בכפתור שלמטה פותחים שאלה חדשה, ואפשר גם לתזמן אותה לאחר כך.', run: async t => { await t.wait(1500); await t.tap('.opt'); await t.wait(700); await t.lit('.sheetish>.card'); }, then: w => w.vote() },
 
   { k: 'album', tab: 'home', at: '.quad [data-k=album]', h: 'האלבום', d: 'התמונות והסרטונים של כולם מהטיול, במקום אחד. במקום לשלוח אחד לשני ולחפש אחר כך. הכפתור נמצא במסך הבית, ליד ההצבעות.', run: async t => { await t.wait(2300); await t.tap('.quad [data-k=album]'); await t.lit('.scene'); } },
   { k: 'album', tab: 'album', at: '.dock .btn', h: 'מעלים הרבה יחד', d: 'נוגעים כאן, ובוחרים מהגלריה כמה תמונות וסרטונים שרוצים בבת אחת. הם מסתדרים לבד לפי היום שבו צולמו, ובינתיים אפשר לעבור למסך אחר. סגרת את האפליקציה? זה ימשיך בפעם הבאה שנכנסים.' },
@@ -37,8 +37,8 @@ export const BEATS = [
 
   { k: 'lists', tab: 'money', tab1: 'home', at: '.tabs [data-k=lists]', h: 'רשימות', d: 'כל מה שצריך להביא, לסגור ולקנות לפני ההפלגה. הרשימה משותפת, ולכן שום דבר לא נשכח ולא מגיע פעמיים.', run: visit('lists', '.scene') },
   { k: 'lists', tab: 'lists', set: { lists: 'gear' }, at: '#seg', h: 'יש שלוש רשימות', d: 'ציוד שמביאים, משימות שסוגרים וקניות לסופר. עוברים ביניהן כאן.' },
-  { k: 'lists', tab: 'lists', set: { lists: 'gear' }, at: '.hotg', h: 'לקחת משהו על עצמך', d: 'פותחן היין עוד חסר. נוגעים ב"עליי", וכולם רואים שהוא מכוסה. אחרי שארזנו מסמנים "ארזתי".', run: async t => { await t.wait(2000); await t.tap('.hotg [data-a=claim]'); await t.wait(1300); await t.lit('.grps .grp'); }, then: w => w.claim() },
-  { k: 'lists', tab: 'lists', set: { lists: 'gear' }, at: '.dock .btn', h: 'חסר משהו ברשימה?', d: 'מוסיפים אותו כאן. אפשר גם להציע אותו מיד למישהו מסוים, והצעה כזאת מופיעה אצלו במסך הבית.' },
+  { k: 'lists', tab: 'lists', set: { lists: 'gear' }, at: '.hotg', h: 'לקחת משהו על עצמך', d: 'פותחן היין עוד חסר. נוגעים ב"אני אביא", וכולם רואים שיש מי שמביא. אחרי שארזנו מסמנים "ארזתי".', run: async t => { await t.wait(2000); await t.tap('.hotg [data-a=claim]'); await t.wait(1300); await t.lit('.grps .grp'); }, then: w => w.claim() },
+  { k: 'lists', tab: 'lists', set: { lists: 'gear' }, at: '.dock .btn', h: 'חסר משהו ברשימה?', d: 'מוסיפים אותו כאן. אפשר גם לבקש אותו ממישהו מסוים, והבקשה מופיעה אצל אותו אדם במסך הבית.' },
   { k: 'lists', tab: 'lists', set: { lists: 'gear' }, at: '#seg', h: 'סופר בלי לחשב', d: 'כותבים כמה צריך לאדם, והכמות לכל החבורה מחושבת לבד. בחנות מסמנים "לקחתי", וכולם רואים מה כבר בעגלה.', run: async t => { await t.wait(900); await t.tap('#seg [data-k="lists|shop"]'); await t.wait(200); await t.lit('.grps .rows'); } },
 
   { k: 'music', tab: 'lists', tab1: 'home', at: '.tabs [data-k=music]', h: 'פלייליסט', d: 'השירים של ההפלגה. כל אחד מוסיף מה שכיף לשמוע על הסיפון, והכל נכנס לרשימה אחת.', run: visit('music', '.scene') },
