@@ -34,6 +34,8 @@ do $$ declare g uuid; a uuid; b uuid; c uuid; g2 uuid; r jsonb; s0 text; s1 text
   perform public.havuyacht_call('merge', ta, jsonb_build_object('id', c, 'to', b)); assert (select member from havuyacht.photos_files where id = 'F2') = b, 'איחוד מעביר תמונות'; delete from havuyacht.photos_files where id = 'F2'; delete from havuyacht.docs where id = md5('d2')::uuid; perform havuyacht.restore(d, k, 'back');
   assert (select member from havuyacht.photos_files where id = 'F2') = b, 'תמונות של חשבון שאוחד חוזרות לחשבון שנשאר';
   assert not exists (select 1 from havuyacht.members where id = c) and (select member from havuyacht.docs where id = md5('d2')::uuid) = b and not exists (select 1 from havuyacht.docs where position(c::text in body::text) > 0) and (select (body -> 'amt' ->> b::text)::int from havuyacht.docs where id = md5('d2')::uuid) = 120, 'איחוד נשמר';
+  -- מכשיר שנותק בכוונה לא חוזר משחזור
+  perform public.havuyacht_call('cut', ta, jsonb_build_object('id', b)); perform havuyacht.restore(d, k, 'back'); assert public.havuyacht_call('me', tb) ->> 'status' = '401', 'טלפון שנותק נשאר בחוץ';
   -- ניקוי ישנים
   insert into havuyacht.backups (day, data, docs, sum) select current_date - i, 'x', 0, 'x' from generate_series(2, 120) i; perform havuyacht.backup(); select count(*) into n from havuyacht.backups where kind = 'night'; assert n between 20 and 22, 'ניקוי ' || n;
   -- כישלון לא מוחק את הקיים

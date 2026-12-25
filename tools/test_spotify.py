@@ -33,7 +33,7 @@ try:
         b=p.chromium.launch(executable_path='/usr/bin/google-chrome' if os.path.exists('/usr/bin/google-chrome') else None);er=[]
         def phone(name):
             c=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,service_workers='block');c.route('**/rest/v1/rpc/**',rpc);c.route('**/functions/v1/havuyacht-spotify',fn);c.route('**/functions/v1/havuyacht',lambda r:r.fulfill(content_type='application/json',headers=A,body='{"songs":[]}'))
-            g=c.new_page();g.on('pageerror',lambda e:er.append(name+': '+str(e)) if "'update'" not in str(e) else None);g.goto(u+'?live');g.wait_for_selector('[name=code]');g.fill('[name=code]','TESTCODE1234');g.fill('[name=name]',name);g.keyboard.press('Enter');g.wait_for_timeout(1500);nw=g.locator('.gcard [data-k^="new|"]');nw.count() and nw.click();g.wait_for_selector('#sv',timeout=30000);g.wait_for_timeout(600)
+            g=c.new_page();g.on('pageerror',lambda e:er.append(name+': '+str(e)) if "'update'" not in str(e) else None);g.goto(u+'?live');g.wait_for_selector('[name=code]');g.fill('[name=code]','TESTCODE1234');g.fill('[name=name]',name);g.fill('[name=pass]','גלים 2027');g.keyboard.press('Enter');g.wait_for_timeout(1500);g.wait_for_selector('#sv',timeout=30000);g.wait_for_timeout(600)
             g.get_by_text('לעלות לסיפון').click();g.wait_for_timeout(2600)
             if g.get_by_text('דילוג').count():g.get_by_text('דילוג').click();g.wait_for_timeout(500)
             if g.locator('.pushy').count():g.click('.pushy [data-n]');g.wait_for_timeout(600)

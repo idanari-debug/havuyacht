@@ -27,7 +27,7 @@ try:
         b=C.launch(p);er=[]
         def phone(name,n):
             c=b.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) Version/26.0 Mobile/15E148 Safari/604.1',permissions=['notifications'],reduced_motion='reduce');c.add_init_script(FAKE);c.route('**/rest/v1/rpc/**',rpc);c.route('**/functions/v1/**',lambda r:r.fulfill(content_type='application/json',headers=H,body=json.dumps({'pub':'B'*86+'A'})))
-            g=c.new_page();g.on('pageerror',lambda e:er.append(str(e)));g.goto(u+'?live#i='+CODE);g.wait_for_timeout(1500);g.fill('[name=name]',name);g.click('.gcard .btn.pri');g.wait_for_timeout(1300)
+            g=c.new_page();g.on('pageerror',lambda e:er.append(str(e)));g.goto(u+'?live#i='+CODE);g.wait_for_timeout(1500);g.fill('[name=name]',name);g.fill('[name=pass]','גלים 2027');g.click('.gcard .btn.pri');g.wait_for_timeout(1300)
             g.click('#sv');g.wait_for_timeout(1500)
             if g.get_by_text('דילוג').count():g.get_by_text('דילוג').click();g.wait_for_timeout(900)
             return g

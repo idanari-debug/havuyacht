@@ -31,11 +31,45 @@ alter table havuyacht.members add column if not exists olds jsonb not null defau
 alter table havuyacht.members add column if not exists notes jsonb not null default '{}';
 create table if not exists havuyacht.push_subs (endpoint text primary key, member uuid not null references havuyacht.members on delete cascade, p256dh text not null, auth text not null, at timestamptz not null default now());
 create index if not exists push_subs_member on havuyacht.push_subs (member);
-do $$ declare t text; begin foreach t in array array['groups','members','docs','history','fails','backs','merges','push_subs','rates'] loop execute format('alter table havuyacht.%I enable row level security', t); end loop; end $$;
+-- סיסמה וכמה מכשירים (24.12.2026). כל מכשיר מחובר עם מפתח משלו, ולכן טלפון, אייפד ומחשב עובדים יחד, ואפשר לנתק אחד בלי לגעת באחרים.
+-- הסיסמה נשמרת רק כגיבוב איטי. fails.member: ניסיון סיסמה שגוי של חשבון אחד. בלי member: קוד הזמנה שגוי
+create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;
+alter table havuyacht.members add column if not exists pass text;
+alter table havuyacht.fails add column if not exists member uuid references havuyacht.members on delete cascade;
+create table if not exists havuyacht.devices (id uuid primary key default gen_random_uuid(), token_hash text not null unique, member uuid not null references havuyacht.members on delete cascade, label text not null default '', at timestamptz not null default now(), seen timestamptz not null default now());
+create index if not exists devices_member on havuyacht.devices (member);
+alter table havuyacht.push_subs add column if not exists dev uuid references havuyacht.devices on delete cascade;
+-- מי שכבר מחובר נשאר מחובר: המפתח שלו עובר לטבלת המכשירים, ומשם בלבד מזהים. אפשר להריץ שוב
+alter table havuyacht.members alter column token_hash drop not null;
+insert into havuyacht.devices (token_hash, member) select m.token_hash, m.id from havuyacht.members m where m.token_hash is not null and m.left_at is null on conflict do nothing;
+update havuyacht.members m set token_hash = null where m.token_hash is not null;
+do $$ declare t text; begin foreach t in array array['groups','members','docs','history','fails','backs','merges','push_subs','rates','devices'] loop execute format('alter table havuyacht.%I enable row level security', t); end loop; end $$;
 
 -- שם נקי: בלי תווים בלתי נראים ורווחים כפולים. name_key: להשוואה בלבד, בלי ניקוד, רווחים, גרשיים ואותיות גדולות
 create or replace function havuyacht.name_clean(n text) returns text language sql immutable set search_path = '' as $$ select btrim(regexp_replace(regexp_replace(coalesce(n, ''), '[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]', '', 'g'), '\s+', ' ', 'g')) $$;
 create or replace function havuyacht.name_key(n text) returns text language sql immutable set search_path = '' as $$ select lower(regexp_replace(havuyacht.name_clean(n), '[\u0591-\u05C7\s''"`´׳״.,_-]', '', 'g')) $$;
+-- מי מחובר במפתח הזה. המקום היחיד שמזהה חבר, וגם האלבום, הגיבוי וספוטיפיי שואלים כאן
+create or replace function havuyacht.who(h text) returns havuyacht.members language sql stable set search_path = '' as $$ select x.* from havuyacht.devices d join havuyacht.members x on x.id = d.member where d.token_hash = h and x.left_at is null $$;
+create or replace function havuyacht.label(n text) returns text language sql immutable set search_path = '' as $$ select left(havuyacht.name_clean(n), 24) $$;
+-- חיבור מכשיר. עד 10 לאדם, והישן ביותר בשימוש יורד
+create or replace function havuyacht.enter(who uuid, kh text, n text) returns void language plpgsql set search_path = '' as $$ begin
+  insert into havuyacht.devices as d (token_hash, member, label) values (kh, who, havuyacht.label(n)) on conflict (token_hash) do update set member = excluded.member, seen = now();
+  delete from havuyacht.backs y where y.key_hash = kh;
+  delete from havuyacht.devices d where d.member = who and d.token_hash <> kh and d.id not in (select x.id from havuyacht.devices x where x.member = who order by x.token_hash = kh desc, x.seen desc limit 10);
+end $$;
+-- הסיסמה: שגיאה, או ריק אם היא תקינה
+create or replace function havuyacht.pass_bad(p text, n text) returns text language sql immutable set search_path = '' as $$ select case
+  when p is null or char_length(p) < 6 then 'הסיסמה צריכה להיות באורך 6 תווים לפחות'
+  when char_length(p) > 100 then 'הסיסמה ארוכה מדי'
+  when p ~ '^(.)\1*$' or position(p in '01234567890123456789') > 0 or position(p in '98765432109876543210') > 0 or lower(p) in ('password', 'qwerty', 'abcdef', 'abc123', '123123', '112233', 'havuyacht') then 'הסיסמה הזאת קלה מדי לניחוש. כדאי לבחור אחרת'
+  when havuyacht.name_key(p) = havuyacht.name_key(n) then 'הסיסמה לא יכולה להיות השם' end $$;
+create or replace function havuyacht.pass_hash(p text) returns text language sql volatile set search_path = '' as $$ select extensions.crypt(encode(sha256(convert_to(p, 'UTF8')), 'hex'), extensions.gen_salt('bf', 10)) $$;
+-- בדיקת סיסמה: ריק אם היא נכונה. אחרי 8 טעויות ברבע שעה החשבון מחכה, גם לסיסמה הנכונה. מי שכבר מחובר לא מושפע
+create or replace function havuyacht.knock(o havuyacht.members, p text) returns text language plpgsql set search_path = '' as $$ begin
+  if (select count(*) from havuyacht.fails f where f.member = o.id and f.at > now() - interval '15 minutes') >= 8 then return 'יותר מדי ניסיונות. כדאי לחכות רבע שעה'; end if;
+  if o.pass is not null and p is not null and extensions.crypt(encode(sha256(convert_to(p, 'UTF8')), 'hex'), o.pass) = o.pass then delete from havuyacht.fails f where f.member = o.id; return null; end if;
+  insert into havuyacht.fails (member) values (o.id); return 'הסיסמה לא נכונה';
+end $$;
 -- החלפת חבר אחד באחר בתוך רשומה. סכומים מתחברים, רשימות לא מכפילות. מהרשימה של מי שלא משתתף הכפול פשוט יורד: קובע רק החשבון שנשאר
 create or replace function havuyacht.swap(b jsonb, f text, o text) returns jsonb language sql immutable set search_path = '' as $$
   select coalesce(jsonb_object_agg(e.key, case
@@ -47,7 +81,7 @@ create or replace function havuyacht.swap(b jsonb, f text, o text) returns jsonb
 -- איחוד שני חשבונות של אותו אדם. הכל קורה יחד או לא קורה בכלל
 create or replace function havuyacht.merge(f havuyacht.members, o havuyacht.members, phone boolean) returns void language plpgsql set search_path = '' as $$
 declare c record; begin
-  insert into havuyacht.merges (grp, info) values (o.grp, jsonb_build_object('from', to_jsonb(f) - 'token_hash', 'to', to_jsonb(o) - 'token_hash', 'docs', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from havuyacht.docs x where x.grp = o.grp and (x.member = f.id or position(f.id::text in x.body::text) > 0))));
+  insert into havuyacht.merges (grp, info) values (o.grp, jsonb_build_object('from', to_jsonb(f) - array['token_hash', 'pass'], 'to', to_jsonb(o) - array['token_hash', 'pass'], 'docs', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from havuyacht.docs x where x.grp = o.grp and (x.member = f.id or position(f.id::text in x.body::text) > 0))));
   -- דבר שיש ממנו אחד לכל אדם (הצבעה, דמות, "עליי"): נשאר של החשבון שנשאר
   update havuyacht.docs x set deleted_at = now(), updated_at = now() where x.member = f.id and x.deleted_at is null and x.body ->> 'type' in ('me', 'vote', 'claim', 'ready', 'react', 'fill', 'inpl', 'pass', 'nogo', 'shot')
     and exists (select 1 from havuyacht.docs y where y.member = o.id and y.deleted_at is null and y.body ->> 'type' = x.body ->> 'type' and y.body ->> 'of' is not distinct from x.body ->> 'of' and y.body ->> 'k' is not distinct from x.body ->> 'k' and y.body ->> 'e' is not distinct from x.body ->> 'e' and y.body ->> 'app' is not distinct from x.body ->> 'app');
@@ -55,13 +89,13 @@ declare c record; begin
   -- העברה או הצעה בין שני החשבונות הפכה להעברה מאדם לעצמו
   update havuyacht.docs x set deleted_at = now() where x.grp = o.grp and x.deleted_at is null and (x.body ->> 'type' = 'pay' and x.body ->> 'from' = x.body ->> 'to' or x.body ->> 'type' = 'offer' and x.body ->> 'to' = o.id::text and x.member in (f.id, o.id));
   delete from havuyacht.backs y where y.member in (f.id, o.id);
-  -- הטלפון שממשיך: זה של הכפול, כי שם האדם נמצא עכשיו. אצל המנהל ממשיך הטלפון שממנו איחד
-  delete from havuyacht.push_subs y where y.member = case when phone then o.id else f.id end;
+  -- זה אותו אדם, ולכן המכשירים של שני החשבונות נשארים מחוברים. לחשבון של המנהל לא מצטרף שום מכשיר
+  if not phone then delete from havuyacht.devices y where y.member = f.id; delete from havuyacht.push_subs y where y.member = f.id; end if;
   for c in select n.nspname s, t.relname t, a.attname a from pg_catalog.pg_constraint k join pg_catalog.pg_class t on t.oid = k.conrelid join pg_catalog.pg_namespace n on n.oid = t.relnamespace join pg_catalog.pg_attribute a on a.attrelid = k.conrelid and a.attnum = k.conkey[1] where k.contype = 'f' and k.confrelid = 'havuyacht.members'::pg_catalog.regclass and pg_catalog.array_length(k.conkey, 1) = 1 loop
     execute format('update %I.%I set %I = $2 where %I = $1', c.s, c.t, c.a, c.a) using f.id, o.id;
   end loop;
   delete from havuyacht.members x where x.id = f.id; update havuyacht.members x set olds = (x.olds - f.name) || to_jsonb(f.name) where x.id = o.id;
-  if phone then update havuyacht.members x set token_hash = f.token_hash where x.id = o.id; end if;
+  if phone and o.pass is null then update havuyacht.members x set pass = f.pass where x.id = o.id; end if;
 end $$;
 -- החלפת שם. רק התווית משתנה: המזהה, המפתח וכל הרישומים נשארים. מחזיר שגיאה, או ריק
 create or replace function havuyacht.rename(o havuyacht.members, n text) returns text language plpgsql set search_path = '' as $$ begin
@@ -79,7 +113,7 @@ revoke all on all functions in schema havuyacht from public, anon, authenticated
 
 create or replace function public.havuyacht_call(a text, t text default null, b jsonb default '{}') returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare m havuyacht.members; g havuyacht.groups; o havuyacht.members; w havuyacht.backs; tok text; r jsonb; d havuyacht.docs; n int; nm text; mg record;
+declare m havuyacht.members; g havuyacht.groups; o havuyacht.members; w havuyacht.backs; tok text; r jsonb; d havuyacht.docs; n int; nm text; mg record; dv uuid;
   -- המפתח האישי נוצר בטלפון. כך ניסיון חוזר אחרי ניתוק באמצע מזהה את אותו אדם, ולא נתקע על "השם תפוס"
   k constant text := b ->> 'key'; kh constant text := encode(sha256(convert_to(coalesce(b ->> 'key', ''), 'UTF8')), 'hex');
   h constant text := encode(sha256(convert_to(coalesce(t, ''), 'UTF8')), 'hex');
@@ -87,14 +121,14 @@ begin
   if k is not null and k !~ '^[0-9a-f]{64}$' then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
   -- הטלפון שמבקש לחזור שואל אם כבר אושר. המפתח הארוך הוא ההוכחה, ולכן אין צורך בקוד
   if a = 'wait' then
-    select * into m from havuyacht.members x where x.token_hash = kh and x.left_at is null; if k is not null and m.id is not null then return jsonb_build_object('state', 'ok', 'id', m.id, 'name', m.name); end if;
+    select * into m from havuyacht.who(kh); if k is not null and m.id is not null then return jsonb_build_object('state', 'ok', 'id', m.id, 'name', m.name); end if;
     select * into w from havuyacht.backs x where x.key_hash = kh and x.at > now() - interval '3 days'; return jsonb_build_object('state', coalesce(w.state, 'gone'), 'pin', w.pin);
   end if;
-  if a in ('join', 'who', 'back') then
+  if a in ('join', 'who', 'back', 'login') then
     -- עד 30 ניסיונות שגויים בשעה לכל האפליקציה. עם קוד של 12 תווים אין דרך מעשית לנחש
-    select count(*) into n from havuyacht.fails f where f.at > now() - interval '1 hour';
+    select count(*) into n from havuyacht.fails f where f.at > now() - interval '1 hour' and f.member is null;
     if n >= 30 then return jsonb_build_object('error', 'יותר מדי ניסיונות. כדאי לחכות שעה', 'status', 429); end if;
-    select * into g from havuyacht.groups x where x.code_hash = encode(sha256(convert_to(coalesce(b ->> 'code', ''), 'UTF8')), 'hex') or a = 'back' and encode(sha256(convert_to(coalesce(b ->> 'code', ''), 'UTF8')), 'hex') = any (x.codes_old) for update;
+    select * into g from havuyacht.groups x where x.code_hash = encode(sha256(convert_to(coalesce(b ->> 'code', ''), 'UTF8')), 'hex') or a in ('back', 'login') and encode(sha256(convert_to(coalesce(b ->> 'code', ''), 'UTF8')), 'hex') = any (x.codes_old) for update;
     if g.id is null then
       insert into havuyacht.fails default values; delete from havuyacht.fails f where f.at < now() - interval '1 day';
       return jsonb_build_object('error', 'קוד ההזמנה לא נכון', 'status', 400);
@@ -114,33 +148,55 @@ begin
       elsif w.state = 'no' then update havuyacht.backs x set state = 'wait', at = now() where x.id = w.id returning * into w; end if;
       return jsonb_build_object('state', w.state, 'pin', w.pin);
     end if;
+    -- אותו משתמש ממכשיר נוסף: שם וסיסמה. המכשירים האחרים נשארים מחוברים
+    if a = 'login' then
+      if k is null then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
+      nm := havuyacht.name_key(b ->> 'name');
+      select * into o from havuyacht.members x where x.grp = g.id and x.left_at is null and nm <> '' and havuyacht.name_key(x.name) = nm;
+      -- מי ששינה שם וזוכר רק את הקודם
+      if o.id is null and (select count(*) from havuyacht.members x where x.grp = g.id and x.left_at is null and exists (select 1 from jsonb_array_elements_text(x.olds) v where havuyacht.name_key(v) = nm)) = 1 then
+        select * into o from havuyacht.members x where x.grp = g.id and x.left_at is null and exists (select 1 from jsonb_array_elements_text(x.olds) v where havuyacht.name_key(v) = nm);
+      end if;
+      if o.id is null then return jsonb_build_object('error', 'אין משתמש בשם הזה', 'status', 404, 'nobody', true); end if;
+      if o.pass is null then return jsonb_build_object('error', 'עוד לא נבחרה סיסמה לחשבון הזה', 'status', 403, 'nopass', true, 'taken', o.id, 'as', o.name); end if;
+      tok := havuyacht.knock(o, b ->> 'pass'); if tok is not null then return jsonb_build_object('error', tok, 'status', 403, 'wrong', true, 'taken', o.id, 'as', o.name); end if;
+      select x.id into dv from havuyacht.devices x where x.token_hash = kh and x.member = o.id;
+      perform havuyacht.enter(o.id, kh, b ->> 'dev');
+      if dv is null then perform havuyacht.tell(o.id, 'must', 'מכשיר נוסף נכנס לחשבון שלך', coalesce(nullif(havuyacht.label(b ->> 'dev'), '') || '. ', '') || 'זה לא היה אצלך? מנתקים אותו בהגדרות, ומחליפים סיסמה', 'sys', null, 'login'); end if;
+      return jsonb_build_object('id', o.id, 'token', k, 'name', o.name, 'again', true);
+    end if;
     if k is not null then
-      select * into m from havuyacht.members x where x.token_hash = kh; if m.id is not null and m.grp = g.id and m.left_at is null then return jsonb_build_object('id', m.id, 'token', k, 'name', m.name); end if;
+      select * into m from havuyacht.who(kh); if m.id is not null and m.grp = g.id then return jsonb_build_object('id', m.id, 'token', k, 'name', m.name); end if;
     end if;
     nm := havuyacht.name_clean(b ->> 'name');
     if char_length(nm) not between 1 and 20 or havuyacht.name_key(nm) = '' then return jsonb_build_object('error', 'השם צריך להיות באורך 1 עד 20 תווים', 'status', 400); end if;
-    if (select count(*) from havuyacht.members x where x.grp = g.id and x.left_at is null) >= g.max_members then return jsonb_build_object('error', 'הקבוצה מלאה', 'status', 400); end if;
     select * into o from havuyacht.members x where x.grp = g.id and havuyacht.name_key(x.name) = havuyacht.name_key(nm);
-    if o.id is not null then return jsonb_build_object('error', 'השם הזה כבר תפוס', 'status', 400, 'taken', case when o.left_at is null then o.id end, 'as', o.name); end if;
+    if o.id is not null then return jsonb_build_object('error', 'השם הזה כבר תפוס', 'status', 400, 'taken', case when o.left_at is null then o.id end, 'as', o.name, 'pass', o.pass is not null); end if;
+    if (select count(*) from havuyacht.members x where x.grp = g.id and x.left_at is null) >= g.max_members then return jsonb_build_object('error', 'הקבוצה מלאה', 'status', 400); end if;
     -- שמירה מחשבון כפול: הרשמה סגורה, או שיש כבר חברים ועוד לא נאמר במפורש "אני לא אף אחד מהם"
     if g.closed then return jsonb_build_object('error', 'ההרשמה סגורה. מי שכבר נרשם חוזר לחשבון שלו', 'status', 403, 'closed', true); end if;
     if b ->> 'sure' is distinct from 'true' and exists (select 1 from havuyacht.members x where x.grp = g.id and x.left_at is null) then return jsonb_build_object('error', 'קודם לבדוק אם כבר נרשמת', 'status', 409, 'names', (select jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name, 'old', x.olds) order by x.name) from havuyacht.members x where x.grp = g.id and x.left_at is null)); end if;
+    -- אפליקציה שעוד לא התעדכנה נרשמת בלי סיסמה, ותתבקש לבחור אחת אחרי העדכון
+    if b ? 'pass' then tok := havuyacht.pass_bad(b ->> 'pass', nm); if tok is not null then return jsonb_build_object('error', tok, 'status', 400, 'weak', true); end if; end if;
     tok := coalesce(k, replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''));
-    begin insert into havuyacht.members (grp, name, token_hash) values (g.id, nm, encode(sha256(convert_to(tok, 'UTF8')), 'hex')) returning * into m;
+    begin insert into havuyacht.members (grp, name, pass) values (g.id, nm, case when b ? 'pass' then havuyacht.pass_hash(b ->> 'pass') end) returning * into m;
     exception when unique_violation then return jsonb_build_object('error', 'השם הזה כבר תפוס', 'status', 400); end;
+    perform havuyacht.enter(m.id, encode(sha256(convert_to(tok, 'UTF8')), 'hex'), b ->> 'dev');
     update havuyacht.groups x set owner = m.id where x.id = g.id and x.owner is null;
     perform havuyacht.tell(g.owner, 'must', 'הצטרפות חדשה: ' || m.name, 'אם זה חשבון כפול, מאחדים אותו בניהול החבורה', 'crew', null, 'join');
     perform havuyacht.tell(x.id, 'new', m.name || ' על הסיפון', '', 'home', null, 'join') from havuyacht.members x where x.grp = g.id and x.left_at is null and x.id not in (m.id, g.owner);
     return jsonb_build_object('id', m.id, 'token', tok, 'name', m.name);
   end if;
-  select * into m from havuyacht.members x where x.token_hash = h and x.left_at is null;
+  select * into m from havuyacht.who(h);
   if m.id is null then return jsonb_build_object('error', 'צריך להצטרף מחדש', 'status', 401); end if;
   select * into g from havuyacht.groups x where x.id = m.grp;
+  select x.id into dv from havuyacht.devices x where x.token_hash = h;
+  update havuyacht.devices x set seen = now(), label = case when x.label = '' then havuyacht.label(b ->> 'dev') else x.label end where x.id = dv and (x.seen < now() - interval '1 hour' or x.label = '' and havuyacht.label(b ->> 'dev') <> '');
   if a = 'me' then return jsonb_build_object('id', m.id, 'name', m.name, 'admin', g.owner = m.id); end if;
   if a = 'list' then
     return jsonb_build_object(
       'members', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'name', x.name) || case when x.left_at is null then '{}' else jsonb_build_object('left', true, 'counted', x.counted) end || case when g.owner = m.id then jsonb_build_object('old', x.olds) else '{}' end order by x.created_at), '[]') from havuyacht.members x where x.grp = m.grp),
-      'me', m.id, 'my', m.name, 'notes', m.notes, 'closed', g.closed, 'rate', (select jsonb_build_object('v', x.v, 'day', x.day) from havuyacht.rates x order by x.day desc limit 1), 'admin', g.owner = m.id,
+      'me', m.id, 'my', m.name, 'pass', m.pass is not null, 'notes', m.notes, 'closed', g.closed, 'rate', (select jsonb_build_object('v', x.v, 'day', x.day) from havuyacht.rates x order by x.day desc limit 1), 'admin', g.owner = m.id,
       'backs', case when g.owner = m.id then (select coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'member', y.member, 'pin', y.pin, 'at', y.at) order by y.at), '[]') from havuyacht.backs y join havuyacht.members x on x.id = y.member where x.grp = m.grp and x.left_at is null and y.state = 'wait' and y.at > now() - interval '3 days') else '[]' end,
       'docs', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'body', case when x.hid then jsonb_build_object('type', 'vote', 'of', x.body -> 'of', 'opt', x.body -> 'opt') else x.body || jsonb_build_object('by', x.member) end, 'updated_at', case when x.hid then to_jsonb(encode(sha256(convert_to(g.code_hash || x.id::text || x.updated_at::text, 'UTF8')), 'hex')) else to_jsonb(x.updated_at) end, 'deleted_at', x.deleted_at) order by x.id), '[]') from (select y.*, (y.member <> m.id and y.body ->> 'type' = 'vote' and exists (select 1 from havuyacht.docs q where q.grp = m.grp and q.id::text = y.body ->> 'of' and q.body ->> 'anon' = 'true')) hid from havuyacht.docs y where y.grp = m.grp
         -- הצבעה אנונימית: כל אחד מקבל את הקול שלו, ומהאחרים רק מה נבחר, בלי מי ובלי מתי (hid)
@@ -174,13 +230,31 @@ begin
   -- מפתח חדש לעצמי: כל טלפון אחר שמחובר בשמי מתנתק, וגם הקישור האישי הישן
   if a = 'rotate' then
     if k is null then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
-    update havuyacht.members x set token_hash = kh where x.id = m.id; delete from havuyacht.push_subs y where y.member = m.id; return '{"ok": true}';
+    delete from havuyacht.devices x where x.member = m.id and x.id <> dv; delete from havuyacht.push_subs y where y.member = m.id and y.dev is distinct from dv; delete from havuyacht.backs y where y.member = m.id;
+    update havuyacht.devices x set token_hash = kh where x.id = dv; return '{"ok": true}';
   end if;
+  -- הסיסמה שלי. בחירה ראשונה לא מנתקת אף מכשיר. החלפה דורשת את הקודמת, ומשאירה מחובר רק את המכשיר הזה
+  if a = 'pass' then
+    select * into o from havuyacht.members x where x.id = m.id for update;
+    tok := havuyacht.pass_bad(b ->> 'pass', o.name); if tok is not null then return jsonb_build_object('error', tok, 'status', 400); end if;
+    if o.pass is not null then
+      tok := havuyacht.knock(o, b ->> 'old'); if tok is not null then return jsonb_build_object('error', case when tok = 'הסיסמה לא נכונה' then 'הסיסמה הנוכחית לא נכונה' else tok end, 'status', 403); end if;
+      delete from havuyacht.devices x where x.member = m.id and x.id <> dv; delete from havuyacht.push_subs y where y.member = m.id and y.dev is distinct from dv; delete from havuyacht.backs y where y.member = m.id;
+    end if;
+    update havuyacht.members x set pass = havuyacht.pass_hash(b ->> 'pass') where x.id = m.id; return '{"ok": true}';
+  end if;
+  if a = 'devs' then return jsonb_build_object('pass', m.pass is not null, 'devs', (select jsonb_agg(jsonb_build_object('id', x.id, 'label', x.label, 'at', x.at, 'seen', x.seen, 'me', x.id = dv) order by x.id = dv desc, x.seen desc) from havuyacht.devices x where x.member = m.id)); end if;
+  if a = 'dev_off' then
+    if b ->> 'id' = dv::text then return jsonb_build_object('error', 'זה המכשיר שבו משתמשים עכשיו', 'status', 400); end if;
+    delete from havuyacht.devices x where x.member = m.id and x.id::text = b ->> 'id'; return '{"ok": true}';
+  end if;
+  -- יציאה מהמכשיר הזה בלבד
+  if a = 'bye' then delete from havuyacht.devices x where x.id = dv; return '{"ok": true}'; end if;
   -- התראות: הטלפון הזה, והבחירות שלי. כתובת מתקבלת רק של שירותי ההתראות של הדפדפנים, כדי שהשרת לא יישלח לשום מקום אחר
   if a = 'push_on' then
     if b ->> 'endpoint' !~ '^https://([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)/' or char_length(b ->> 'endpoint') > 1000 or b ->> 'p256dh' !~ '^[\w-]{87}$' or b ->> 'auth' !~ '^[\w-]{22}$' or b ->> 'endpoint' is null or b ->> 'p256dh' is null or b ->> 'auth' is null then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
-    insert into havuyacht.push_subs as x (endpoint, member, p256dh, auth) values (b ->> 'endpoint', m.id, b ->> 'p256dh', b ->> 'auth') on conflict (endpoint) do update set member = excluded.member, p256dh = excluded.p256dh, auth = excluded.auth, at = now();
-    delete from havuyacht.push_subs x where x.member = m.id and x.endpoint not in (select y.endpoint from havuyacht.push_subs y where y.member = m.id order by y.at desc limit 5);
+    insert into havuyacht.push_subs as x (endpoint, member, p256dh, auth, dev) values (b ->> 'endpoint', m.id, b ->> 'p256dh', b ->> 'auth', dv) on conflict (endpoint) do update set member = excluded.member, dev = excluded.dev, p256dh = excluded.p256dh, auth = excluded.auth, at = now();
+    delete from havuyacht.push_subs x where x.member = m.id and x.endpoint not in (select y.endpoint from havuyacht.push_subs y where y.member = m.id order by y.at desc limit 10);
     return '{"ok": true}';
   end if;
   if a = 'push_off' then delete from havuyacht.push_subs x where x.member = m.id and x.endpoint = b ->> 'endpoint'; return '{"ok": true}'; end if;
@@ -217,8 +291,8 @@ begin
       select y.* into w from havuyacht.backs y join havuyacht.members x on x.id = y.member where y.id::text = b ->> 'id' and x.grp = m.grp and x.left_at is null and y.state = 'wait' and y.at > now() - interval '3 days';
       if w.id is null then return jsonb_build_object('error', 'הבקשה כבר לא פתוחה', 'status', 400); end if;
       if a = 'no' then update havuyacht.backs y set state = 'no' where y.id = w.id; return '{"ok": true}'; end if;
-      -- המפתח מתחלף, ולכן הטלפון הקודם מתנתק באותו רגע
-      update havuyacht.members x set token_hash = w.key_hash where x.id = w.member; delete from havuyacht.backs y where y.member = w.member; delete from havuyacht.push_subs y where y.member = w.member; return '{"ok": true}';
+      -- המכשיר מתחבר, ובוחרים בו סיסמה חדשה. המכשירים האחרים נשארים. אבד טלפון? מנתקים בנפרד (cut)
+      perform havuyacht.enter(w.member, w.key_hash, ''); update havuyacht.members x set pass = null where x.id = w.member; delete from havuyacht.backs y where y.member = w.member; delete from havuyacht.fails y where y.member = w.member; return '{"ok": true}';
     end if;
     select * into o from havuyacht.members x where x.id::text = b ->> 'id' and x.grp = m.grp for update;
     if o.id is null or (o.id = m.id and a <> 'rename') then return jsonb_build_object('error', 'בקשה לא תקינה', 'status', 400); end if;
@@ -230,8 +304,9 @@ begin
       if (select count(*) from havuyacht.members x where x.grp = g.id and x.left_at is null) >= g.max_members then return jsonb_build_object('error', 'הקבוצה מלאה', 'status', 400); end if;
       update havuyacht.members x set left_at = null, counted = false where x.id = o.id; return '{"ok": true}';
     end if;
-    -- ניתוק והסרה: מפתח שאף אחד לא מכיר. שום רשומה לא נמחקת
-    update havuyacht.members x set token_hash = encode(sha256(convert_to(gen_random_uuid()::text || gen_random_uuid()::text, 'UTF8')), 'hex'), left_at = case when a = 'leave' then coalesce(x.left_at, now()) else x.left_at end, counted = case when a = 'leave' then coalesce((b ->> 'counted')::boolean, false) else x.counted end where x.id = o.id;
+    -- ניתוק והסרה: כל המכשירים שלו יוצאים. שום רשומה לא נמחקת, והסיסמה נשארת
+    delete from havuyacht.devices x where x.member = o.id;
+    update havuyacht.members x set left_at = case when a = 'leave' then coalesce(x.left_at, now()) else x.left_at end, counted = case when a = 'leave' then coalesce((b ->> 'counted')::boolean, false) else x.counted end where x.id = o.id;
     delete from havuyacht.backs y where y.member = o.id; delete from havuyacht.push_subs y where y.member = o.id;
     -- מי שעזב לא משאיר בשרת גישה לחשבון הספוטיפיי שלו. אחר יכול לחבר מחדש
     if a = 'leave' and to_regclass('havuyacht.spotify') is not null then execute 'update havuyacht.spotify set refresh = null, access = null where member = $1' using o.id; end if;

@@ -35,11 +35,12 @@ const SHAPES = [.75, 1.4, .8, 1, 1.33, .72], ratio = x => Math.min(1.9, Math.max
 const secs = x => { const s = sample() ? 0 : D.shape(x.id).s; return s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : ''; };
 // מחלק לשורות של עד ארבע, כך שהגובה נשאר נעים. השורה הראשונה בכל יום גדולה יותר
 function rows(l) {
+  const W = innerWidth >= 700 && innerHeight >= 560 ? Math.max(1, innerWidth / 560) : 1;   // מסך רחב: יותר תמונות בשורה, באותו גובה
   const R = l.map(ratio), best = [0], cut = [0];
-  for (let i = 1; i <= l.length; i++) { best[i] = Infinity; for (let k = 1, s = 0; k <= Math.min(4, i); k++) { s += R[i - k]; const c = best[i - k] + Math.log(s / (i === k ? 1.45 : 2.1)) ** 2 + (k === 1 ? .12 : 0); if (c < best[i]) { best[i] = c; cut[i] = k; } } }
+  for (let i = 1; i <= l.length; i++) { best[i] = Infinity; for (let k = 1, s = 0; k <= Math.min(4 * Math.ceil(W), i); k++) { s += R[i - k]; const c = best[i - k] + Math.log(s / ((i === k ? 1.45 : 2.1) * W)) ** 2 + (k === 1 ? .12 : 0); if (c < best[i]) { best[i] = c; cut[i] = k; } } }
   const out = []; for (let i = l.length; i > 0; i -= cut[i]) out.unshift([l.slice(i - cut[i], i), R.slice(i - cut[i], i)]); return out;
 }
-const wall = (l, c) => `<div class="wall">${rows(l).map(([g, R]) => `<div class="jr" style="aspect-ratio:${Math.max(.86, R.reduce((a, b) => a + b, 0)).toFixed(3)}">${g.map((x, i) => tile(x, c.get(x.cid), R[i])).join('')}</div>`).join('')}</div>`;
+const wall = (l, c) => `<div class="wall">${rows(l).map(([g, R]) => `<div class="jr" style="aspect-ratio:${Math.max(innerWidth >= 700 && innerHeight >= 560 ? innerWidth / 420 : .86, R.reduce((a, b) => a + b, 0)).toFixed(3)}">${g.map((x, i) => tile(x, c.get(x.cid), R[i])).join('')}</div>`).join('')}</div>`;
 const tile = (x, c, r) => { const on = picks && picks.has(x.cid); return `<button data-a="pic" data-k="${x.cid}" style="flex:${r} 1 0" ${picks ? `aria-pressed="${on}"` : ''} aria-label="${vid(x) ? 'סרטון' : 'תמונה'} של ${esc(U.person(x.by).name)}">${shot(x, 800)}${vid(x) ? `<i class="dur">${PLAY}${ltr(secs(x))}</i>` : ''}${c ? `<em>${[...c.e].slice(0, 2).join('')}<b>${c.n}</b></em>` : ''}${picks ? `<u>${on ? icon('check') : ''}</u>` : ''}</button>`; };
 // תגובות לכל פריט: כמה, ואילו אימוג׳י
 function loved() { const m = new Map(), o = k => m.get(k) || m.set(k, { n: 0, e: new Set() }).get(k); for (const x of store.list('react')) if (x.e !== 'in') { const c = o(x.of); c.n++; c.e.add(x.e); } for (const x of store.list('say')) { const c = o(x.of); c.n++; if (!c.e.size) c.e.add('💬'); } for (const c of m.values()) if (c.e.size > 1) c.e.delete('💬'); return m; }
@@ -107,7 +108,7 @@ async function keepFiles(l) {
 const pc = (n, x) => Math.min(100, Math.round(n / x * 100)) + '%';
 export function open(k) {
   const l = groups().flatMap(g => g[1]); let i = l.findIndex(x => x.cid === k); if (i < 0) return toast('זה כבר לא באלבום'); U.quiet();
-  sheet(`<button class="ib vx" aria-label="סגירה">${icon('x')}</button><div class="strip" tabindex="0" aria-label="החלקה לצד עוברת לפריט הבא">${'<div class="slot"></div>'.repeat(l.length)}</div><div class="pinfo"></div><div class="prx"></div><div class="saybox"></div>${U.sayForm}`, p => {
+  sheet(`<button class="ib vx" aria-label="סגירה">${icon('x')}</button><div class="strip" tabindex="0" aria-label="החלקה לצד עוברת לפריט הבא">${'<div class="slot"></div>'.repeat(l.length)}</div>${l.length > 1 ? `<button class="ib arw pv0" data-go="-1" aria-label="הקודם">${icon('back')}</button><button class="ib arw nx" data-go="1" aria-label="הבא">${icon('back')}</button>` : ''}<div class="pinfo"></div><div class="prx"></div><div class="saybox"></div>${U.sayForm}`, p => {
     p.classList.add('dark', 'pvw'); $('.vx', p).onclick = () => closeSheet(); const strip = $('.strip', p), slots = [...strip.children]; let job = null, held = null, urls = new Map(), t = 0, cur = -1;
     const stop = () => { if (W.isConnected || W.src) { W.pause(); W.remove(); W.removeAttribute('src'); W.load(); } };
     const start = n => { const x = l[n], s = slots[n]; stop(); loud = true; W.poster = ''; s.append(W); W.src = srcOf(x); s.classList.add('live'); const q = W.play(); if (q) q.catch(e => { if (e.name === 'NotAllowedError') { stop(); s.classList.remove('live'); } }); };
@@ -122,9 +123,10 @@ export function open(k) {
       $('.pinfo', p).innerHTML = `<div class="ln1">${U.face(U.person(x.by).look, 40)}<span class="bodyb"><b>${U.who(x.by)}</b><small>${before(x) ? 'לפני הטיול, ' : ''}${dayName(x.day)}${tm}</small></span><button class="btn sm pri" data-o="get">להוריד</button><small class="nn">${ltr(`${i + 1} / ${l.length}`)}</small></div><div class="acts">${!sample() && vid(x) ? `<button class="btn sm" data-o="feed">${r ? 'לראות בפיד' : 'להוסיף לפיד'}</button>` : ''}${mine ? '<button class="btn sm" data-o="day">ליום אחר</button><button class="btn sm" data-o="del">מחיקה</button>' : ''}</div>`;
       rx(); $('.sayf', p).t.value = ''; $('.sayf .btn', p).textContent = 'שליחה'; delete $('.saybox', p).dataset.h; U.sayBind(p, x.cid, null);
     };
-    const show = n => { if (n === cur || !l[n]) return; if (job) job.abort(); job = held = null; stop(); if (cur >= 0) { slots[cur].classList.remove('live'); } cur = i = n; for (let q = 0; q < l.length; q++) if (Math.abs(q - n) < 2) fill(q); else if (slots[q].firstChild) empty(q); draw(); if (loud && vid(l[n])) start(n); };
+    const show = n => { if (n === cur || !l[n]) return; p.querySelectorAll('.arw').forEach(b => { b.disabled = !l[n + +b.dataset.go]; }); if (job) job.abort(); job = held = null; stop(); if (cur >= 0) { slots[cur].classList.remove('live'); } cur = i = n; for (let q = 0; q < l.length; q++) if (Math.abs(q - n) < 2) fill(q); else if (slots[q].firstChild) empty(q); draw(); if (loud && vid(l[n])) start(n); };
     const at = () => Math.round(Math.abs(strip.scrollLeft) / (strip.clientWidth || 1)), go = (n, b) => strip.scrollTo({ left: -n * strip.clientWidth, behavior: b });
     strip.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => show(at()), 90); }, { passive: true }); strip.onkeydown = e => { const d = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (d && l[i + d]) { e.preventDefault(); go(i + d, 'smooth'); } };
+    p.querySelectorAll('.arw').forEach(b => { b.onclick = () => { const n = i + +b.dataset.go; if (l[n]) go(n, 'smooth'); strip.focus({ preventScroll: true }); }; });
     strip.scrollLeft = -i * strip.clientWidth; loud = false; show(i); if (vid(l[i])) start(i);   // נכנסו בלחיצה, ולכן הסרטון מתחיל מיד עם קול
     strip.onclick = e => { const b = e.target.closest('.bigv'); if (b) { const s = b.closest('.slot'), n = $('.nog', s); if (n) n.remove(); start(slots.indexOf(s)); } };
     $('.prx', p).onclick = async e => { const b = e.target.closest('[data-a=react]'); if (b) { await U.react(b.dataset.k); rx(); } };

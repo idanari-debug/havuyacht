@@ -10,3 +10,5 @@
 .stage .chip{cursor:text;justify-items:start}.stage .chip #cf{display:contents}.stage .chip .nmp{display:flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;border-radius:22px;background:#fff;color:#0b2f38;box-shadow:0 2px 8px #0003}.stage .chip .nmp:focus-within{outline:3px solid var(--acc)}
 .stage .chip input{min-width:3ch;max-width:24vw;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:800;font-size:17px;text-align:start;outline:0;text-overflow:ellipsis}.stage .chip .ic{width:18px;height:18px;flex:none;color:#0b7285}
 .nms .btn{min-height:52px;padding-block:8px;height:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}.nms .btn small{font-size:13px;font-weight:400;opacity:.85}
+/* סיסמה: כפתור הצגה בתוך השדה, ושתי אפשרויות שקטות מתחת */
+.fld>label{font-size:14px}.pwf{position:relative;display:block}.pwf input{padding-inline-end:76px}.eye{position:absolute;inset-inline-end:4px;top:2px;min-height:44px;padding:0 12px;color:var(--acc);font-weight:700;font-size:14px}.lnks{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px}

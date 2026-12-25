@@ -1,0 +1,47 @@
+/* אייפד ומחשב (24.12.2026): אותם מסכים, פריסה אחרת. נטען אחרון, ונוגע רק במסך רחב וגבוה: טלפון, גם לרוחב, לא מושפע */
+@media (min-width:700px) and (min-height:560px){
+  :root{--rail:92px;--pad:28px}
+  #root{max-width:none;flex-direction:row}
+  /* התפריט בצד ימין */
+  .tabs{order:-1;flex-direction:column;justify-content:center;gap:8px;width:var(--rail);height:100%;padding:16px 8px;border-top:0;border-inline-end:1px solid var(--line)}.tabs button{flex:none;min-height:70px;border-radius:18px;font-size:13px}.tabs [aria-current]{background:color-mix(in srgb,var(--acc) 14%,transparent)}.tabs .wv{bottom:5px}.tabs.dk{border-color:#ffffff1f}
+  .view{min-width:0;height:100%}.leaving{inset-inline-start:var(--rail)!important;bottom:0!important}
+  /* בית: הסירה קבועה, והעדכונים גוללים לידה */
+  .view.v-home{display:grid;grid-template-columns:minmax(68dvh,1.1fr) minmax(300px,1fr);align-items:start;gap:0;padding:0}
+  .v-home .hero{position:sticky;top:0;height:100dvh;margin:0}.v-home .hero+.sheetish{margin:0;border-radius:0;min-height:100dvh;align-content:start;padding:28px var(--pad) 40px}
+  /* הפתיחה: כל אחד במקומו מהרגע הראשון, והים נמוג אל הרקע */
+  .intro .tabs{position:relative;inset:auto}#root.intro{background:linear-gradient(var(--b1,#5dced1),var(--b2,#28a9c1))}
+  /* שאר המסכים: הסצנה לכל הרוחב, והתוכן ברוחב נוח לקריאה */
+  .view>.sheetish{padding-inline:max(var(--pad),calc((100% - 1080px)/2))}.dock{padding-inline:max(var(--pad),calc((100% - 420px)/2));padding-bottom:18px}
+  .scene .ttl{right:max(28px,calc((100% - 1080px)/2))}.scene .bk{right:max(20px,calc((100% - 1080px)/2 - 60px))}
+  /* חלונות: כרטיס באמצע ולא גיליון מלמטה */
+  .panel{inset:0;margin:auto;height:fit-content;max-height:min(88dvh,860px);border-radius:26px;box-shadow:0 30px 90px #021a2180}.panel.edit{inset:0;height:min(88dvh,800px)}.panel.pvw{max-width:none}
+  .deep #root{transform:none;border-radius:0}
+  #toast{bottom:28px}#upbar{inset-inline:auto 0;width:var(--rail);max-width:none;bottom:0;margin:0;height:52px;border-radius:0;font-size:13px}.upping .tabs{padding-top:16px;padding-bottom:60px}#upbar span{white-space:normal;text-align:center;padding:0 6px;line-height:1.2}
+  .gate{align-items:center}.gate .gcard,.gate>form{width:min(100%,440px)}
+  /* רשימות וכרטיסים בכמה עמודות */
+  .grps{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start;gap:22px}
+  .cards.songs{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+  .v-polls .sheetish{grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));align-items:start}.v-polls .sheetish>:not(.card){grid-column:1/-1}
+  .v-sys>.sheetish,.v-guide>.sheetish,.v-crew>.sheetish,.v-bin>.sheetish{padding-inline:max(var(--pad),calc((100% - 760px)/2))}
+  .v-album .wall{margin:0}.v-album .wall button{border-radius:8px}.scene.photo{height:min(46dvh,420px)}
+  /* בעכבר אין החלקה לצד: מה שגולל בטלפון נשבר כאן לשורות */
+  .filt,.sug,.ppl,.drail,#albtop{flex-wrap:wrap;overflow:visible}.cbody{grid-auto-rows:max-content}.filt{margin-inline:0;padding-inline:0}
+  /* הציור נשאר בגודל שלו, והרקע ממשיך עד הקצה */
+  .scn{width:min(100%,480px);overflow:visible}.bgw{width:3000px}
+  .fgrid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;padding:8px 16px}.fgrid button{border-radius:14px}
+  /* סרטון במסך מלא: ביחס של טלפון, במרכז */
+  .reels>li{width:min(100%,56.25cqh);margin-inline:auto}
+}
+@media (min-width:1100px) and (min-height:560px){
+  :root{--rail:208px}
+  .tabs{justify-content:flex-start;padding:28px 14px}.tabs button{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 16px;font-size:17px}.tabs .ic{margin:0;width:26px;height:26px}.tabs .wv{display:none}
+  .view.v-home{grid-template-columns:minmax(68dvh,1.25fr) minmax(300px,1fr)}
+}
+@media (min-width:700px) and (min-height:560px) and (min-aspect-ratio:6/5){.intro .hero canvas{-webkit-mask:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000);mask:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000)}}
+/* אייפד עומד: הסירה למעלה בכל הרוחב, והעדכונים מתחתיה */
+@media (min-width:700px) and (min-height:560px) and (max-aspect-ratio:6/5){
+  .view.v-home{display:flex;align-items:stretch;padding:0 0 28px}.v-home .hero{position:relative;height:min(62dvh,760px)}.v-home .hero+.sheetish{min-height:0;margin-top:-44px;border-radius:26px 26px 0 0;padding:22px max(28px,calc((100% - 640px)/2)) 0}
+}
+@media (hover:hover){.btn:hover,.row:hover,.tile:hover,.quad button:hover,.it:has(.bodyb):hover{filter:brightness(1.05)}.tabs button:hover{color:var(--ink)}.tabs.dk button:hover{color:#fff}}
+.arw{display:none}
+@media (hover:hover) and (min-width:700px){.arw{position:absolute;z-index:4;top:42%;display:grid;width:52px;height:52px;place-items:center;border-radius:50%;background:#03181e99;color:#fff}.arw.nx{left:18px}.arw.pv0{right:18px}.arw.nx .ic{transform:scaleX(-1)}.arw:disabled{opacity:0}}

@@ -12,3 +12,5 @@
 @media (max-height:700px){.dockp{padding-top:30px!important;gap:8px!important;padding-bottom:calc(env(safe-area-inset-bottom) + 14px)!important}.clk b{font-size:50px;height:50px}.clk>u{font-size:36px}.clk>span{min-width:70px}.wharf .hero{height:calc(100dvh - 190px)}}
 body:has(.wharf) #toast{bottom:calc(env(safe-area-inset-bottom) + 262px)}
 .off #boat{position:absolute}
+/* אייפד ומחשב: בלי תפריט צד, הים על כל המסך והיאכטה באמצע */
+@media (min-width:700px) and (min-height:560px){.wharf .view.v-home{display:block;padding:0;overflow:hidden}.wharf .v-home .hero{position:relative;height:calc(100dvh - 236px)}.wharf .v-home .hero+.sheetish{min-height:0;border-radius:0}.wharf .hero canvas{-webkit-mask:none!important;mask:none!important}#backs{bottom:28px}}

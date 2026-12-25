@@ -7,17 +7,19 @@ def ok(x,m):
     if not x:bad.append(m)
 H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};T=tempfile.mkdtemp()+'/a';shutil.copytree('.',T,ignore=shutil.ignore_patterns('.git'))
 def at(sec):open(T+'/launch.json','w').write(json.dumps({'at':(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(seconds=sec)).isoformat()}))
-ppl=[];docs=[];st={'admin':False}
+ppl=[];docs=[];st={'admin':False,'pass':True,'sent':None}
 me=lambda i:{'id':f'0000000{i}-0000-4000-8000-000000000000','body':{'type':'me','by':f'u{i}','look':{'g':i%2}},'updated_at':'1','deleted_at':None}
 def rpc(r):
     if r.request.method=='OPTIONS':return r.fulfill(status=204,headers=H)
     if '_backup' in r.request.url:return r.fulfill(status=404,headers=H,body='{}')
     q=json.loads(r.request.post_data);a=q['a'];b={}
-    if a=='list':b={'members':ppl,'docs':docs,'admin':st['admin'],'my':'אלון','me':'u1'}
+    if a=='list':b={'members':ppl,'docs':docs,'admin':st['admin'],'pass':st['pass'],'my':'אלון','me':'u1'}
     elif a=='put':
         for x in q['b']['rows']:docs[:]=[d for d in docs if d['id']!=x['id']]+[{**x,'body':{**x['body'],'by':'u1'},'updated_at':'2'}]
         b={'ok':True}
-    elif a=='join':ppl.append({'id':'u1','name':q['b']['name']});b={'id':'u1','token':q['b']['key'],'name':q['b']['name']}
+    elif a=='pass':st['pass']=True;b={'ok':True}
+    elif a=='login':b={'id':'u1','token':q['b']['key'],'name':q['b']['name']} if q['b']['pass']=='secret12' else {'error':'השם או הסיסמה לא מתאימים','status':401,'wrong':True}
+    elif a=='join':st['sent']=q['b'].get('pass');ppl.append({'id':'u1','name':q['b']['name']});b={'id':'u1','token':q['b']['key'],'name':q['b']['name']}
     elif a=='me':b={'name':'אלון'}
     r.fulfill(content_type='application/json',headers=H,body=json.dumps(b))
 IN="if(location.host&&!localStorage.getItem('havuyacht-live.member')){localStorage.setItem('havuyacht-live.member',JSON.stringify({id:'u1',token:'t',name:'אלון'}));localStorage.setItem('havuyacht-live.tour','1');localStorage.setItem('havuyacht-live.news','9')}"
@@ -44,10 +46,17 @@ with sync_playwright() as p:
     # שעון טלפון שגוי
     at(7200);c,g=new(skew=5*3600*1000);g.goto(u+'?live');g.wait_for_timeout(6500);ok(dock(g) and clk(g)[:5] in('01:59','02:00'),'שעון הטלפון קדימה חמש שעות: עדיין נעול, והשעון נכון '+clk(g));c.close()
     # חדש לגמרי
-    ppl[:]=[];docs[:]=[];at(7200);c,g=new(init=None,ios=True);g.goto(u+'?live#i=TESTCODE1234');g.wait_for_selector('[name=name]',timeout=9000);g.fill('[name=name]','אלון');g.locator('.gcard .pri').click();g.wait_for_selector('#sv',timeout=9000);g.wait_for_timeout(1200);ok(deck(g)==0,'לפני הדמות הסיפון ריק');g.locator('#sv').click();g.wait_for_timeout(4200);ok(dock(g) and deck(g)==1,'נרשם, בנה דמות, ויושב');g.screenshot(path=O+'/4.png')
+    ppl[:]=[];docs[:]=[];at(7200);c,g=new(init=None,ios=True);g.goto(u+'?live#i=TESTCODE1234');g.wait_for_selector('[name=name]',timeout=9000);ok(g.is_visible('[name=pass]') and not g.query_selector('#sv'),'קודם יוזר: שם וסיסמה, לפני הדמות');g.screenshot(path=O+'/8.png');g.fill('[name=name]','אלון');g.fill('[name=pass]','secret12');g.locator('.gcard .pri').click();g.wait_for_selector('#sv',timeout=9000);ok(st['sent']=='secret12','הסיסמה נשלחה בהרשמה');ok(not g.evaluate("JSON.stringify(localStorage).includes('secret12')"),'והסיסמה לא נשמרת במכשיר');g.wait_for_timeout(1200);ok(deck(g)==0,'לפני הדמות הסיפון ריק');g.locator('#sv').click();g.wait_for_timeout(4200);ok(dock(g) and deck(g)==1,'נרשם, בנה דמות, ויושב');g.screenshot(path=O+'/4.png')
     at(9);g.evaluate("document.dispatchEvent(new Event('visibilitychange'))");g.wait_for_timeout(800);
     if g.evaluate("!!document.querySelector('.pushy')"):g.evaluate("document.querySelector('.pushy [data-n]').click()")
     g.wait_for_selector('#tour',timeout=30000);ok(True,'והתדריך נפתח בזמן');c.close()
+    # אותו משתמש ממחשב, ואחר כך מי שעוד אין לו סיסמה
+    ppl[:]=[{'id':'u1','name':'אלון'},{'id':'u2','name':'בר'}];docs[:]=[me(1),me(2)];at(7200)
+    for n,(w,h) in {'pc':(1440,900),'ipadp':(820,1180),'ipadl':(1180,820)}.items():
+        c,g=new(init=None,w=w,h=h);g.goto(u+'?live#i=TESTCODE1234');g.wait_for_selector('[name=name]',timeout=9000);g.locator('[data-k^="login|"]').click();g.fill('[name=name]','אלון');g.fill('[name=pass]','secret12');g.locator('.gcard .pri').click();g.wait_for_selector('.wharf .clk',timeout=20000);g.wait_for_timeout(1500);g.wait_for_function("!document.querySelector('#root.intro')",timeout=30000);g.wait_for_timeout(900);r=g.evaluate("(()=>{const q=s=>document.querySelector(s).getBoundingClientRect(),c=q('.clk'),b=q('#boat svg'),v=q('.hero canvas');return [c.top>0&&c.bottom<=innerHeight&&c.left>=0,Math.abs(c.left+c.width/2-innerWidth/2)<3,v.width>=innerWidth-2&&v.height>=innerHeight-2,document.documentElement.scrollWidth<=innerWidth]})()");ok(dock(g) and deck(g)==2 and all(r) and not g.query_selector('#sv'),f'{n}: נכנסים עם אותה סיסמה, אותה דמות, והפריסה נכונה {r}');g.screenshot(path=f'{O}/w_{n}.png')
+        if n=='pc':at(12);g.evaluate("document.dispatchEvent(new Event('visibilitychange'))");g.wait_for_selector('#tour',timeout=40000);ok(tabs(g) and not dock(g),'גם במחשב נפתח עם תדריך');g.wait_for_timeout(700);g.screenshot(path=O+'/w_open.png');at(7200)
+        c.close()
+    st['pass']=False;c,g=new();g.goto(u+'?live');g.wait_for_selector('#sheet [name=pass]',timeout=15000);ok(dock(g),'מי שכבר בפנים בלי סיסמה: מתבקש לבחור כבר בהמתנה');g.wait_for_timeout(500);g.screenshot(path=O+'/9.png');g.fill('#sheet [name=pass]','secret12');g.locator('#sheet .pri').click();g.wait_for_timeout(1500);ok(st['pass'] and dock(g) and not g.query_selector('#sheet .panel'),'נשמרה, וחוזרים ליאכטה');c.close();st['pass']=True
     # באמצע עיצוב הדמות כשהזמן מגיע
     ppl[:]=[{'id':'u1','name':'אלון'}];docs[:]=[];at(5);c,g=new();g.goto(u+'?live');g.wait_for_selector('#sv',timeout=9000);g.wait_for_timeout(6000);ok(g.is_visible('#sv') and not tour(g),'הזמן הגיע באמצע עיצוב: לא קוטעים');g.locator('#sv').click();g.wait_for_selector('#tour',timeout=30000);ok(True,'וברגע שסיימו נפתח');c.close()
     # מנהל: מאחורי הקלעים
