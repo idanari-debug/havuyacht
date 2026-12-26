@@ -1,6 +1,6 @@
 // הדמויות מדברות דרך החפץ: ליד מי שהוסיף או לקח משהו צף הציור שלו, ובכל רגע אחד נפתח למשפט. ורוח הרפאים ששטה סביב היאכטה.
 // הסירה היא עוד דרך לראות מה חדש, לא הניהול (דנדול, 25.12.2026): כל מה שדורש טיפול נמצא ברשימה שמתחת, תמיד. לכן אין כאן סימון של "מחכה לך".
-// הסדר: עד חמישה ציורים, אחד לאדם, ועוד אחד שלי, והם נשארים. כמה דברים מהשבוע? הציור מתחלף ביניהם, בלי מספרים (דנדול, 26.12.2026). מה שחדש נפתח לבד למשפט, אחד בכל פעם (לא שלי). נגיעה בציור או במשפט מובילה אל הדבר עצמו (speak, show ב־js/app.js).
+// הסדר: עד חמישה ציורים, אחד לאדם, ועוד אחד שלי, והם נשארים. כמה דברים מהשבוע? הציור מתחלף ביניהם, בלי מספרים (דנדול, 26.12.2026). מה שחדש נפתח לבד למשפט, אחד בכל פעם (לא שלי), ואחר כך המשפטים של כולם ממשיכים בסבב (round). נגיעה בציור או במשפט מובילה אל הדבר עצמו (speak, show ב־js/app.js).
 import { calm, hold, hop } from './motion.js';
 import { esc } from './ui.js';
 const SHOW = 4600, GAP = 1300, MAX = 5;
@@ -38,7 +38,7 @@ function place(hero, g, w, h, extra = []) {
 const box4 = p => [p.x, p.y, p.x + p.w, p.y + p.h];
 // x: can() האם הרגע מתאים · items() כל מה שאפשר להגיד, מהחדש לישן: { id, by, at, t, a, k, art, pin } · name(id) · get, set זיכרון קטן במכשיר
 export function voices(x) {
-  let q = [], known = null, el = null, until = 0, next = 0, online = null, demo = 0, sig = '', turn = 0, idle = Date.now() + 9000; const said = {}, icons = new Map();
+  let q = [], known = null, el = null, until = 0, next = 0, online = null, demo = 0, sig = '', turn = 0, rest = 0, idle = Date.now() + 9000; const said = {}, icons = new Map();
   const hero = () => document.querySelector('#hero'), drift = go => document.querySelectorAll('.gst').forEach(e => e._o && (go ? e._o.play() : e._o.pause()));   // רוח הרפאים נעצרת רק כשהיא מדברת
   const out = (e, ms) => { if (calm()) return e.remove(); e.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.5)' }], { duration: ms, fill: 'forwards', easing: 'ease-in' }).onfinish = () => e.remove(); setTimeout(() => e.remove(), ms + 400); };
   const shut = fast => { if (!el) return; const e = el; el = null; if (e._g) drift(1); const i = icons.get(e._by); if (i) i.classList.remove('off'); fast || calm() ? e.remove() : out(e, 200); };
@@ -71,11 +71,16 @@ export function voices(x) {
     const h = hero(), want = group(l.filter(week)), now = h ? [...h.querySelectorAll('#boat .prs')].map(e => e.dataset.k).join() + h.clientWidth + 'x' + h.clientHeight : ''; if (now !== sig) { clear(1); sig = now; }
     for (const [by, e] of icons) { const w = want.find(m => m.by === by); if (!w || w.id !== e._top) { out(e, 240); icons.delete(by); } else { e._m = w.l.find(m => m.id === e._m.id) || w.l[0]; e._l = w.l; { e.querySelector('span').innerHTML = e._m.art; e.setAttribute('aria-label', e._m.t); } } } want.forEach(icon); if (el && icons.has(el._by)) icons.get(el._by).classList.add('off');
   };
+  // אין חדש? המשפטים ממשיכים בסבב: בכל פעם אדם אחר, ואצלו הדבר הבא בתור. הציור נשאר על מה שנאמר (דנדול, 26.12.2026: הכניסה בנגיעה לא באה על חשבון הכיתוב). מעט ציורים: הפסקה ארוכה יותר, כדי לא לחזור על עצמנו
+  const round = t => {
+    const e = [...icons.values()].sort((a, b) => (a._said || 0) - (b._said || 0))[0]; if (!e || t < rest) return; e._said = t; const m = e._l[(e._r = (e._r ?? -1) + 1) % e._l.length]; e._m = m; e.querySelector('span').innerHTML = m.art; e.setAttribute('aria-label', m.t);
+    if (say(sign(m))) { until = t + SHOW + Math.min(1800, m.t.length * 25); rest = until + Math.max(2200, 9000 - icons.size * 1900); }
+  };
   const step = () => {
     if (demo) { if (Date.now() < demo && el) return; demo = 0; shut(); }
     if (!x.live()) { if (el || icons.size) clear(1); next = Date.now() + 900; return; } if (!x.can()) { shut(1); next = Date.now() + 900; return; } const t = Date.now();
     if (known === null) { const l = x.items(), from = x.get('heard') || ''; known = new Set(l.map(m => m.id)); sync(l); q = group(l.filter(m => !m.own && (m.at || '') > from && week(m))); x.set('heard', new Date(t).toISOString()); next = t + 1500; } else if (!icons.size) sync(x.items());
-    if (el) { if (t > until || !el.isConnected) { shut(); next = t + GAP; } return; } if (t < next) return; if (!q.length) { if (t < idle) return; const l = x.words(); idle = t + 24000; if (!l.length) return; const w = l[turn++ % l.length]; if (say(sign(w))) until = t + SHOW + Math.min(2200, w.t.length * 35); return; } idle = Math.max(idle, t + 11000); const m = sign(q.shift()); if (say(m)) until = t + SHOW + Math.min(1800, m.t.length * 25);
+    if (el) { if (t > until || !el.isConnected) { shut(); next = t + GAP; } return; } if (t < next) return; if (!q.length) { const l = t < idle ? [] : x.words(); if (t >= idle) idle = t + 24000; if (l.length) { const w = l[turn++ % l.length]; if (say(sign(w))) until = t + SHOW + Math.min(2200, w.t.length * 35); return; } round(t); return; } idle = Math.max(idle, t + 11000); const m = sign(q.shift()), i = icons.get(m.by); if (i) { i._said = t; i._r = Math.max(0, i._l.findIndex(o => o.id === m.id)); } if (say(m)) until = t + SHOW + Math.min(1800, m.t.length * 25), rest = until + 2200;
   };
   // הגיע עדכון מהשרת: מה שחדש נכנס ראשון בתור
   const fresh = l => { here(l); if (known === null) return; const a = x.items(), has = m => /^on/.test(m.id) || a.some(o => o.id === m.id); q = q.filter(has); if (el && !demo && el._m && el._m.art && !has(el._m)) shut(); const n = a.filter(m => !known.has(m.id)); if (n.length) { n.forEach(m => known.add(m.id)); x.set('heard', new Date().toISOString()); q = group(n.filter(m => !m.own)).concat(q).slice(0, MAX); } if (x.live()) sync(a); };
