@@ -44,7 +44,13 @@ with sync_playwright() as p:
         world();[add(6,'song',20000+j,title=f'ישן {j}',artist='x') for j in range(14)];[add(6,'gear',20000+j,title=f'ישן {j}',need=1) for j in range(14)];i=mk();g=new();clk(g,'.obj');ok(view in tab1(g) and seen(g,i),f'{name}: ישר אל המקום');g.screenshot(path=f'{O}/{view}_{name}.png');return g,i
     one('סרטון','v-feed',lambda:add(3,'reel',9,**IG));one('שיר','v-music',lambda:add(3,'song',9,title='שיר חדש',artist='x'));one('ציוד','v-lists',lambda:add(3,'gear',9,title='רמקול',need=1));one('הוצאה','v-money',lambda:exp(3,9000,title='דלק'));one('הצבעה','v-polls',lambda:add(3,'poll',9,title='לאן',opts=['א','ב']))
     def tk():t=add(2,'task',30000,title='מונית',need=1);add(3,'claim',9,of=t,st='done');return t
-    one('משימה שבוצעה','v-lists',tk)
+    world();i=tk();g=new();g.wait_for_selector('.bub',timeout=12000);ok('מונית' in g.inner_text('.bub') and not g.query_selector('.obj'),'נלקח: נאמר פעם אחת, בלי ציור');clk(g,'.bub');ok('v-lists' in tab1(g) and seen(g,i),'משימה שבוצעה: ישר אל המקום');tab(g,'home');g.wait_for_timeout(9000);ok(not g.query_selector('.bub') and not g.query_selector('.obj'),'ולא חוזר')
+    # רק מה שעל הפרק או חדש
+    world();ob=lambda g:g.evaluate("[...document.querySelectorAll('.obj')].map(e=>e.dataset.k).sort().join()");D=1440
+    a1=add(2,'gear',20*D,title='צידנית',need=1);a2=add(3,'gear',60,title='רמקול',need=1);add(4,'claim',50,of=a2,st='doing');a3=add(4,'poll',60,title='סגורה',opts=['א','ב'],closed=True);a4=add(5,'poll',60,title='נגמר הזמן',opts=['א','ב'],until='2026-01-01T00:00:00.000Z');a5=add(6,'song',4*D,title='ישן',artist='x');a6=add(7,'song',2*D,title='חדש',artist='x');a7=add(8,'poll',60,title='לאן',opts=['א','ב'],until=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(seconds=48)).strftime('%Y-%m-%dT%H:%M:%S.000Z'))
+    a8=add(9,'gear',60,title='מגבת',each=True);add(1,'claim',50,of=a8,st='done')
+    g=new();g.wait_for_timeout(4000);ok(ob(g)=='u2,u7,u8',f'פנוי, חדש והצבעה פתוחה נשארים. נלקח, נסגר, נגמר, ישן, ומה שכבר ארזתי יורדים: {ob(g)}');y=add(1,'claim',0,of=a1,st='doing');sync(g,2500);ok(ob(g)=='u7,u8','נלקח עכשיו: יורד מיד')
+    g.wait_for_timeout(62000);ok(ob(g)=='u7',f'ההצבעה נגמרה בזמן שמסתכלים: יורדת לבד {ob(g)}')
     def sy():t=add(2,'song',30000,title='ישן מאוד',artist='x');y=add(3,'say',9,of=t);W['docs'][-1]['body']['t']='איזה שיר';return t
     g,i=one('תגובה','v-music',sy);g.wait_for_timeout(900);ok(g.query_selector('.panel.talks') is not None,'תגובה: והשיחה נפתחת')
     # הרבה דברים מאותו אדם, ומה שלי

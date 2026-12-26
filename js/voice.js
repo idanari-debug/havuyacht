@@ -65,25 +65,27 @@ export function voices(x) {
   const group = l => { const o = new Map(); for (const m of l) { const p = o.get(m.by); if (!p) o.set(m.by, { ...m, l: [m] }); else if (p.l.length < 6) p.l.push(m); } const a = [...o.values()]; return [...a.filter(m => !m.own).slice(0, MAX), ...a.filter(m => m.own)]; };
   // מי שנכנס עכשיו, פעם ברבע שעה לאדם. רק כשאין משהו חשוב יותר
   const here = l => { const now = new Set(l.filter(p => p.on).map(p => p.id)), t = Date.now(); if (online) for (const p of l) if (now.has(p.id) && !online.has(p.id) && p.id !== x.me() && t - (said[p.id] || 0) > 9e5 && q.length < 2) { said[p.id] = t; q.push({ id: 'on' + p.id, by: p.id, t: 'עכשיו כאן', a: 'person', k: p.id, art: x.face(p.id) }); } online = now; };
-  const week = m => Date.now() - new Date(m.at) < 6048e5;
+  // once: נאמר פעם אחת כשזה קורה, ולא נשאר כציור ולא חוזר בסבב
+  const stay = l => l.filter(m => !m.once), tell = l => [...group(stay(l)), ...l.filter(m => m.once).slice(0, 3)].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   // הציורים תמיד תואמים למה שיש עכשיו: נמחק או נלקח? הציור יורד. הסיפון הסתדר מחדש? כולם נמדדים שוב
   const sync = l => {
-    const h = hero(), want = group(l.filter(week)), now = h ? [...h.querySelectorAll('#boat .prs')].map(e => e.dataset.k).join() + h.clientWidth + 'x' + h.clientHeight : ''; if (now !== sig) { clear(1); sig = now; }
+    const h = hero(), want = group(stay(l)), now = h ? [...h.querySelectorAll('#boat .prs')].map(e => e.dataset.k).join() + h.clientWidth + 'x' + h.clientHeight : ''; if (now !== sig) { clear(1); sig = now; }
     for (const [by, e] of icons) { const w = want.find(m => m.by === by); if (!w || w.id !== e._top) { out(e, 240); icons.delete(by); } else { e._m = w.l.find(m => m.id === e._m.id) || w.l[0]; e._l = w.l; { e.querySelector('span').innerHTML = e._m.art; e.setAttribute('aria-label', e._m.t); } } } want.forEach(icon); if (el && icons.has(el._by)) icons.get(el._by).classList.add('off');
   };
   // אין חדש? המשפטים ממשיכים בסבב: בכל פעם אדם אחר, ואצלו הדבר הבא בתור. הציור נשאר על מה שנאמר (דנדול, 26.12.2026: הכניסה בנגיעה לא באה על חשבון הכיתוב). מעט ציורים: הפסקה ארוכה יותר, כדי לא לחזור על עצמנו
   const round = t => {
-    const e = [...icons.values()].sort((a, b) => (a._said || 0) - (b._said || 0))[0]; if (!e || t < rest) return; e._said = t; const m = e._l[(e._r = (e._r ?? -1) + 1) % e._l.length]; e._m = m; e.querySelector('span').innerHTML = m.art; e.setAttribute('aria-label', m.t);
+    if (t < rest) return; sync(x.items());   // נלקח או נסגר בינתיים? יורד לפני שהוא נאמר
+    const e = [...icons.values()].sort((a, b) => (a._said || 0) - (b._said || 0))[0]; if (!e) return; e._said = t; const m = e._l[(e._r = (e._r ?? -1) + 1) % e._l.length]; e._m = m; e.querySelector('span').innerHTML = m.art; e.setAttribute('aria-label', m.t);
     if (say(sign(m))) { until = t + SHOW + Math.min(1800, m.t.length * 25); rest = until + Math.max(2200, 9000 - icons.size * 1900); }
   };
   const step = () => {
     if (demo) { if (Date.now() < demo && el) return; demo = 0; shut(); }
     if (!x.live()) { if (el || icons.size) clear(1); next = Date.now() + 900; return; } if (!x.can()) { shut(1); next = Date.now() + 900; return; } const t = Date.now();
-    if (known === null) { const l = x.items(), from = x.get('heard') || ''; known = new Set(l.map(m => m.id)); sync(l); q = group(l.filter(m => !m.own && (m.at || '') > from && week(m))); x.set('heard', new Date(t).toISOString()); next = t + 1500; } else if (!icons.size) sync(x.items());
+    if (known === null) { const l = x.items(), from = x.get('heard') || ''; known = new Set(l.map(m => m.id)); sync(l); q = tell(l.filter(m => !m.own && (m.at || '') > from)).slice(0, MAX); x.set('heard', new Date(t).toISOString()); next = t + 1500; } else if (!icons.size) sync(x.items());
     if (el) { if (t > until || !el.isConnected) { shut(); next = t + GAP; } return; } if (t < next) return; if (!q.length) { const l = t < idle ? [] : x.words(); if (t >= idle) idle = t + 24000; if (l.length) { const w = l[turn++ % l.length]; if (say(sign(w))) until = t + SHOW + Math.min(2200, w.t.length * 35); return; } round(t); return; } idle = Math.max(idle, t + 11000); const m = sign(q.shift()), i = icons.get(m.by); if (i) { i._said = t; i._r = Math.max(0, i._l.findIndex(o => o.id === m.id)); } if (say(m)) until = t + SHOW + Math.min(1800, m.t.length * 25), rest = until + 2200;
   };
   // הגיע עדכון מהשרת: מה שחדש נכנס ראשון בתור
-  const fresh = l => { here(l); if (known === null) return; const a = x.items(), has = m => /^on/.test(m.id) || a.some(o => o.id === m.id); q = q.filter(has); if (el && !demo && el._m && el._m.art && !has(el._m)) shut(); const n = a.filter(m => !known.has(m.id)); if (n.length) { n.forEach(m => known.add(m.id)); x.set('heard', new Date().toISOString()); q = group(n.filter(m => !m.own)).concat(q).slice(0, MAX); } if (x.live()) sync(a); };
+  const fresh = l => { here(l); if (known === null) return; const a = x.items(), has = m => /^on/.test(m.id) || a.some(o => o.id === m.id); q = q.filter(has); if (el && !demo && el._m && el._m.art && !has(el._m)) shut(); const n = a.filter(m => !known.has(m.id)); if (n.length) { n.forEach(m => known.add(m.id)); x.set('heard', new Date().toISOString()); q = tell(n.filter(m => !m.own)).concat(q).slice(0, MAX); } if (x.live()) sync(a); };
   // המשפט של היום: בין העדכונים, אחד בכל פעם, בלי ציור שנשאר. soon: נכתב עכשיו
   const soon = () => { turn = 0; idle = 0; next = Math.min(next, Date.now() + 700); };
   // מה הציור מראה עכשיו, או מה שהראה לפני רגע
