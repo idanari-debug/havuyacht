@@ -1,9 +1,9 @@
 // הדמויות מדברות דרך החפץ: ליד מי שהוסיף או לקח משהו צף הציור שלו, ובכל רגע אחד נפתח למשפט. ורוח הרפאים ששטה סביב היאכטה.
 // הסירה היא עוד דרך לראות מה חדש, לא הניהול (דנדול, 25.12.2026): כל מה שדורש טיפול נמצא ברשימה שמתחת, תמיד. לכן אין כאן סימון של "מחכה לך".
-// הסדר: עד ארבעה ציורים, אחד לאדם, והם נשארים. מה שחדש נפתח לבד למשפט, אחד בכל פעם. אחר כך שקט עד שקורה משהו, ונגיעה בציור פותחת את המשפט שלו.
+// הסדר: עד חמישה ציורים, אחד לאדם, ועוד אחד שלי, והם נשארים. כמה דברים מהשבוע? הציור מתחלף ביניהם, בלי מספרים (דנדול, 26.12.2026). מה שחדש נפתח לבד למשפט, אחד בכל פעם (לא שלי). נגיעה בציור או במשפט מובילה אל הדבר עצמו (speak, show ב־js/app.js).
 import { calm, hold, hop } from './motion.js';
 import { esc } from './ui.js';
-const SHOW = 4600, GAP = 1300, MAX = 4;
+const SHOW = 4600, GAP = 1300, MAX = 5;
 const seat = (box, k) => [...box.querySelectorAll('.prs')].find(e => e.dataset.k === k);
 // ---------- רוח רפאים ----------
 // מסלול אליפטי סביב הסירה, נטוי כמוה. עובר מתחת לגלגל ולמזרן, ולא מעל אף אחד
@@ -46,10 +46,12 @@ export function voices(x) {
   // שתיים או שלוש נקודות בין הראש למשפט, במרווח שווה
   const tail = (p, e, n) => { const g0 = p.l - p.R, m = Math.min(n, Math.max(1, Math.floor(g0 / 7))); let h = ''; for (let i = 0; i < m; i++) { const s = n > 1 ? 6 + i * 3 : 5, f = p.R + g0 * (i + .6) / (m + .2); h += `<i style="left:${(p.cx + p.ux * f - p.x - s / 2).toFixed(1)}px;top:${(p.cy + p.uy * f - p.y - s / 2).toFixed(1)}px;width:${s}px;height:${s}px"></i>`; } e.insertAdjacentHTML('beforeend', h); };
   // הציור הסגור. אצל רוח רפאים הוא צמוד אליה וזז איתה
+  // כמה דברים מאותו אדם: הציור מתחלף, כל אחד בזמן שלו כדי שלא יזוזו כולם יחד. was: מה שהוצג רגע לפני, למי שהאצבע כבר הייתה בדרך
+  const TURN = 3400, turnOver = () => { const t = Date.now(); if (document.hidden) return; let k = 0; for (const e of icons.values()) { k++; if (e._l.length < 2 || e.classList.contains('off')) { e._at = t + TURN + k * 500; continue; } if (!e._at) e._at = t + TURN + k * 500; if (t < e._at) continue; e._at = t + TURN; e._was = e._m; e._sw = t; e._m = e._l[(e._l.indexOf(e._m) + 1) % e._l.length]; const s = e.querySelector('span'), put = () => { s.innerHTML = e._m.art; e.setAttribute('aria-label', e._m.t); }; if (calm()) { put(); continue; } s.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.4) rotate(-25deg)', opacity: 0 }], { duration: 150, easing: 'ease-in' }).finished.then(() => { put(); s.animate([{ transform: 'scale(.4) rotate(25deg)', opacity: 0 }, { transform: 'scale(1.12)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'ease-out' }); }, () => {}); } };
   const icon = (m, i) => {
-    const h = hero(), g = h && seat(h, m.by); if (!g || icons.has(m.by)) return; const gst = g.closest('.gst'), e = document.createElement('button'); e.className = 'obj'; e.dataset.a = 'speak'; e.dataset.k = m.by; e.setAttribute('aria-label', m.t); e.innerHTML = `<span>${m.art}</span>`;
+    const h = hero(), g = h && seat(h, m.by); if (!g || icons.has(m.by)) return; const gst = g.closest('.gst'), e = document.createElement('button'); e.className = 'obj'; e.dataset.a = 'speak'; e.dataset.k = m.by; e.setAttribute('aria-label', m.t); e.innerHTML = `<span>${m.art}</span>`; e._l = m.l; e._top = m.id;
     if (gst) { e.classList.add('g'); gst.append(e); } else { h.append(e); const p = place(h, g, 34, 34, [...icons.values()].filter(o => o._p).map(o => box4(o._p))); e._p = p; e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; tail(p, e, 1); }
-    e._m = m; icons.set(m.by, e); if (!calm()) e.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.18)', offset: .6 }, { transform: 'none' }], { duration: 420, delay: i * 130, fill: 'backwards', easing: 'cubic-bezier(.22,1,.36,1)' });
+    e._m = m.l[0]; icons.set(m.by, e); if (!calm()) e.animate([{ transform: 'scale(0)' }, { transform: 'scale(1.18)', offset: .6 }, { transform: 'none' }], { duration: 420, delay: i * 130, fill: 'backwards', easing: 'cubic-bezier(.22,1,.36,1)' });
   };
   const say = m => {
     const h = hero(), g = h && seat(h, m.by); if (!g) return false; shut(1); const gst = g.closest('.gst'); if (gst) drift(0);
@@ -58,28 +60,28 @@ export function voices(x) {
     e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.transformOrigin = `${p.cx - p.x}px ${p.cy - p.y}px`; tail(p, e, 3); e._g = gst; e._by = m.by; e._m = m; el = e; const i = icons.get(m.by); if (i) i.classList.add('off');
     if (!calm()) { e.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.03)', opacity: 1, offset: .65 }, { transform: 'none', opacity: 1 }], { duration: 400, easing: 'cubic-bezier(.22,1,.36,1)' }); hop(g); } return true;   // לא play: הוא נועל את המסך בזמן תנועה, והמשפט היה מכבה את עצמו
   };
-  const sign = m => ({ ...m, who: x.name(m.by) + (m.n > 1 ? `, ועוד ${m.n - 1}` : '') });
-  // כמה דברים מאותו אדם: רק האחרון, ועוד כמה
-  const group = l => { const o = new Map(); for (const m of l) { const p = o.get(m.by); if (!p) o.set(m.by, { ...m, n: 1 }); else p.n++; } return [...o.values()].slice(0, MAX); };
+  const sign = m => ({ ...m, who: x.name(m.by) });
+  // כמה דברים מאותו אדם: ציור אחד שמתחלף ביניהם (l, עד שישה), מהחדש לישן
+  const group = l => { const o = new Map(); for (const m of l) { const p = o.get(m.by); if (!p) o.set(m.by, { ...m, l: [m] }); else if (p.l.length < 6) p.l.push(m); } const a = [...o.values()]; return [...a.filter(m => !m.own).slice(0, MAX), ...a.filter(m => m.own)]; };
   // מי שנכנס עכשיו, פעם ברבע שעה לאדם. רק כשאין משהו חשוב יותר
   const here = l => { const now = new Set(l.filter(p => p.on).map(p => p.id)), t = Date.now(); if (online) for (const p of l) if (now.has(p.id) && !online.has(p.id) && p.id !== x.me() && t - (said[p.id] || 0) > 9e5 && q.length < 2) { said[p.id] = t; q.push({ id: 'on' + p.id, by: p.id, t: 'עכשיו כאן', a: 'person', k: p.id, art: x.face(p.id) }); } online = now; };
   const week = m => Date.now() - new Date(m.at) < 6048e5;
   // הציורים תמיד תואמים למה שיש עכשיו: נמחק או נלקח? הציור יורד. הסיפון הסתדר מחדש? כולם נמדדים שוב
   const sync = l => {
     const h = hero(), want = group(l.filter(week)), now = h ? [...h.querySelectorAll('#boat .prs')].map(e => e.dataset.k).join() + h.clientWidth + 'x' + h.clientHeight : ''; if (now !== sig) { clear(1); sig = now; }
-    for (const [by, e] of icons) { const w = want.find(m => m.by === by); if (!w || w.id !== e._m.id) { out(e, 240); icons.delete(by); } else e._m = w; } want.forEach(icon); if (el && icons.has(el._by)) icons.get(el._by).classList.add('off');
+    for (const [by, e] of icons) { const w = want.find(m => m.by === by); if (!w || w.id !== e._top) { out(e, 240); icons.delete(by); } else { e._m = w.l.find(m => m.id === e._m.id) || w.l[0]; e._l = w.l; { e.querySelector('span').innerHTML = e._m.art; e.setAttribute('aria-label', e._m.t); } } } want.forEach(icon); if (el && icons.has(el._by)) icons.get(el._by).classList.add('off');
   };
   const step = () => {
     if (demo) { if (Date.now() < demo && el) return; demo = 0; shut(); }
     if (!x.live()) { if (el || icons.size) clear(1); next = Date.now() + 900; return; } if (!x.can()) { shut(1); next = Date.now() + 900; return; } const t = Date.now();
-    if (known === null) { const l = x.items(), from = x.get('heard') || ''; known = new Set(l.map(m => m.id)); sync(l); q = group(l.filter(m => (m.at || '') > from && week(m))); x.set('heard', new Date(t).toISOString()); next = t + 1500; } else if (!icons.size) sync(x.items());
-    if (el) { if (t > until || !el.isConnected) { shut(); next = t + GAP; } return; } if (t < next) return; if (!q.length) { if (t < idle) return; const l = x.words(); idle = t + 24000; if (!l.length) return; const w = { ...l[turn++ % l.length], n: 1 }; if (say(sign(w))) until = t + SHOW + Math.min(2200, w.t.length * 35); return; } idle = Math.max(idle, t + 11000); const m = sign(q.shift()); if (say(m)) until = t + SHOW + Math.min(1800, m.t.length * 25);
+    if (known === null) { const l = x.items(), from = x.get('heard') || ''; known = new Set(l.map(m => m.id)); sync(l); q = group(l.filter(m => !m.own && (m.at || '') > from && week(m))); x.set('heard', new Date(t).toISOString()); next = t + 1500; } else if (!icons.size) sync(x.items());
+    if (el) { if (t > until || !el.isConnected) { shut(); next = t + GAP; } return; } if (t < next) return; if (!q.length) { if (t < idle) return; const l = x.words(); idle = t + 24000; if (!l.length) return; const w = l[turn++ % l.length]; if (say(sign(w))) until = t + SHOW + Math.min(2200, w.t.length * 35); return; } idle = Math.max(idle, t + 11000); const m = sign(q.shift()); if (say(m)) until = t + SHOW + Math.min(1800, m.t.length * 25);
   };
   // הגיע עדכון מהשרת: מה שחדש נכנס ראשון בתור
-  const fresh = l => { here(l); if (known === null) return; const a = x.items(), has = m => /^on/.test(m.id) || a.some(o => o.id === m.id); q = q.filter(has); if (el && !demo && el._m && el._m.art && !has(el._m)) shut(); const n = a.filter(m => !known.has(m.id)); if (n.length) { n.forEach(m => known.add(m.id)); x.set('heard', new Date().toISOString()); q = group(n).concat(q).slice(0, MAX); } if (x.live()) sync(a); };
+  const fresh = l => { here(l); if (known === null) return; const a = x.items(), has = m => /^on/.test(m.id) || a.some(o => o.id === m.id); q = q.filter(has); if (el && !demo && el._m && el._m.art && !has(el._m)) shut(); const n = a.filter(m => !known.has(m.id)); if (n.length) { n.forEach(m => known.add(m.id)); x.set('heard', new Date().toISOString()); q = group(n.filter(m => !m.own)).concat(q).slice(0, MAX); } if (x.live()) sync(a); };
   // המשפט של היום: בין העדכונים, אחד בכל פעם, בלי ציור שנשאר. soon: נכתב עכשיו
   const soon = () => { turn = 0; idle = 0; next = Math.min(next, Date.now() + 700); };
-  // נגיעה בציור: המשפט שלו, עכשיו
-  const open = by => { const e = icons.get(by); if (!e) return; q = q.filter(m => m.by !== by); const m = sign(e._m); if (say(m)) until = Date.now() + SHOW + 1500; };
-  setInterval(step, 250); return { fresh, open, soon, say: m => { if (say(sign(m))) demo = Date.now() + SHOW; } };   // say: הדגמה בסיור, שם can תמיד שלילי
+  // מה הציור מראה עכשיו, או מה שהראה לפני רגע
+  const now = by => { const e = icons.get(by); return e && (e._sw && Date.now() - e._sw < 450 ? e._was : e._m); };
+  setInterval(() => { step(); turnOver(); }, 250); return { fresh, soon, now, say: m => { if (say(sign(m))) demo = Date.now() + SHOW; } };   // say: הדגמה בסיור, שם can תמיד שלילי
 }

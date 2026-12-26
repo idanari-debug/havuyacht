@@ -34,7 +34,7 @@ export const probe = (id, ms = 7000) => new Promise(done => {
 // ברשת: התמונה מאינסטגרם נחשפת רק כשהיא באמת נטענה. חסום נשאר עם הציור שלנו
 const said = new WeakSet(), stillOf = w => [...document.querySelectorAll('iframe.still[data-f=instagram]')].find(f => f.contentWindow === w);
 addEventListener('message', e => { const k = igSay(e); if (k !== 'LOADING' && k !== 'MOUNTED') return; const f = stillOf(e.source); if (!f) return; if (k === 'LOADING') said.add(f); else f.setAttribute('data-ok', ''); });
-document.addEventListener('load', e => { const f = e.target; if (f.matches && f.matches('iframe.still[data-f=instagram]')) setTimeout(() => { if (!said.has(f)) f.setAttribute('data-ok', ''); }, 1800); }, true);
+document.addEventListener('load', e => { const f = e.target; if (f.matches && f.matches('iframe.still[data-f=instagram]')) setTimeout(() => { if (!said.has(f)) f.setAttribute('data-ok', ''); else if (!f.hasAttribute('data-ok') && f.isConnected) { const m = /reel\/([^/]+)\/embed/.exec(f.src); if (m) { barred.add(decodeURIComponent(m[1])); f.dispatchEvent(new CustomEvent('igbar', { bubbles: true })); } } }, 1800); }, true);
 // הנגן שלהם: פס של 54 נקודות, ומתחתיו אזור סרטון ביחס 4:5, ובתוכו הסרטון לגובה. מגדילים עד שהסרטון ממלא את המסך והשאר יוצא ממנו. פוסט (p) יכול להיות רחב, ולכן לא נחתך
 export const igFill = (el, f) => { const w = el.clientWidth, h = el.clientHeight, W = Math.round(el.hasAttribute('data-post') ? w : Math.max(h * .82, w * 1.43)), H = W * 1.25; Object.assign(f.style, { inset: 'auto', width: W + 'px', height: Math.round(H + 420) + 'px', left: Math.round((w - W) / 2) + 'px', top: Math.round((h - H) / 2 - 54) + 'px' }); };
 export const STILL = {

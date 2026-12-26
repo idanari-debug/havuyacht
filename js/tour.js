@@ -50,7 +50,7 @@ export const BEATS = [
   { k: 'feed', tab: 'music', tab1: 'home', at: '.tabs [data-k=feed]', h: 'הפיד', d: 'ראית בטיקטוק או באינסטגרם מקום יפה, מסעדה או רעיון לצילום ביוון? שומרים את הסרטון כאן, וכולם רואים.', run: visit('feed', '.fgrid') },
   { k: 'feed', tab: 'feed', set: { fv: 'grid', feed: 'all' }, at: '#paste', h: 'מוסיפים סרטון', d: 'בטיקטוק או באינסטגרם נוגעים בשיתוף ובהעתקת קישור. חוזרים לכאן, נוגעים ב"להוסיף" ומדביקים.', run: async t => { await t.wait(2100); await t.tap('#paste'); await t.wait(450); await t.lit('.linkb'); } },
   { k: 'feed', tab: 'feed', set: { fv: 'grid', feed: 'all' }, at: '.fgrid', h: 'שתי דרכים לצפות', d: 'בקוביות רואים את כל הסרטונים יחד. הכפתור שלמעלה עובר למסך מלא, ושם גוללים מסרטון לסרטון. אותו כפתור מחזיר לקוביות.', run: async t => { await t.wait(2400); await t.tap('.ftop [data-a=full0]'); await t.lit('.view'); await t.wait(700); await t.swipe(); await t.wait(500); await t.swipe(); await t.wait(700); await t.tap('.ftop [data-a=grid]'); await t.lit('.fgrid'); } },
-  { k: 'feed', tab: 'feed', set: { fv: 'grid', feed: 'all' }, at: '.fgrid>button', h: 'צופים ומצטרפים', d: 'נגיעה בסרטון פותחת אותו. בצד מגיבים, ומסמנים "אני בפנים" על רעיון שרוצים לעשות ביחד.', run: async t => { await t.wait(1700); await t.tap('.fgrid>button'); await t.wait(400); await t.lit('.side'); } },
+  { k: 'feed', tab: 'feed', set: { fv: 'grid', feed: 'all' }, at: '.fgrid>*', h: 'צופים ומצטרפים', d: 'נגיעה בסרטון פותחת אותו. בצד מגיבים, ומסמנים "אני בפנים" על רעיון שרוצים לעשות ביחד.', run: async t => { await t.wait(1700); await t.tap('.fgrid>button'); await t.wait(400); await t.lit('.side'); } },
 
   { k: 'sys', tab: 'home', at: '#gear', h: 'הגדרות', d: 'הכפתור שבפינת מסך הבית. כאן מפעילים התראות, משנים את הדמות, ומכבים צלילים.', run: async t => { await t.wait(1900); await t.tap('#gear'); await t.lit('.mecard'); } },
   { k: 'sys', tab: 'sys', at: '[data-k=guide]', h: 'ואם משהו לא ברור', d: 'המדריך מחכה כאן, עם הסבר על כל מסך. כמעט בכל מסך יש גם סימן שאלה בפינה למעלה, שפותח את ההסבר שלו.' },
@@ -65,6 +65,7 @@ export const SHOW = {
   more: async t => { await t.wait(1900); await t.tap('.it:has(.hasm) .pc'); await t.wait(900); await t.lit('.moreview'); await t.wait(500); await t.lit('.moreview'); },
   ppl: async t => { await t.wait(1700); await t.tap('.dock .btn'); await t.wait(500); await t.lit('.sect:has([data-n=kd])'); await t.wait(900); await t.tap('[data-n=kd] [data-v=ppl]'); await t.wait(600); await t.lit('.sect:has([data-n=pp])'); },
   line: async t => { await t.wait(900); document.dispatchEvent(new Event('line')); },
+  jump: async t => { await t.wait(900); document.dispatchEvent(new Event('voice')); await t.wait(1500); await t.lit('.bub'); await t.wait(1100); await t.tap('.bub'); },
   voice: async t => { await t.wait(900); document.dispatchEvent(new Event('voice')); },
   anon: async t => { await t.wait(1700); await t.tap('.dock .btn'); await t.wait(450); await t.lit('.sect:has([data-n=an])'); await t.wait(900); await t.tap('[data-n=an] [data-v=anon]'); await t.lit('.sect:has([data-n=an])'); },
   undo: async t => { await t.wait(1900); await t.tap('.sheetish .pc'); await t.wait(500); await t.lit('[data-x=del]'); await t.wait(1300); await t.tap('[data-x=del]'); await t.wait(1500); await t.lit('#bal'); },

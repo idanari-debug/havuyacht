@@ -13,3 +13,7 @@
 /* רוח רפאים שנמצאת באפליקציה: רק מה שפתוח מוצג. אין כפתור שלא עובד */
 .spook [data-a=claim],.spook [data-a=done],.spook [data-a=bought],.spook [data-a=paid],.spook [data-a=xfer],.spook [data-a=kitty],.spook .v-money>.dock,.spook .v-lists>.dock,.spook .v-polls>.dock{display:none}.spook .opt{pointer-events:none}
 .gry .av{opacity:.82;filter:drop-shadow(0 0 5px #7FE9DF)}.peekn{text-align:start;width:100%}.peekn b{display:block}
+
+/* כמה דברים מאותו אדם, והרשימה שלהם */
+.newl .go{flex:none;color:var(--mut)}.newl .bodyb{flex:1}.newl .bodyb>.va{flex:none;width:44px}.newl .bodyb>span+span{flex:1}
+#more1{position:fixed;z-index:24;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);min-height:48px;padding:6px 8px 6px 14px;border-radius:24px;background:#fff;color:#08323C;box-shadow:0 8px 26px #02222c66;animation:more1 .3s cubic-bezier(.22,1,.36,1) .35s backwards;transition:opacity .3s}#more1 b{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#more1 .ic{width:20px;height:20px;flex:none}#more1.bye{opacity:0;pointer-events:none}@keyframes more1{from{opacity:0;transform:translate(-50%,-14px)}}@media (prefers-reduced-motion:reduce){#more1{animation:none}}

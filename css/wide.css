@@ -28,7 +28,7 @@
   .filt,.sug,.ppl,.drail,#albtop{flex-wrap:wrap;overflow:visible}.cbody{grid-auto-rows:max-content}.filt{margin-inline:0;padding-inline:0}
   /* הציור נשאר בגודל שלו, והרקע ממשיך עד הקצה */
   .scn{width:min(100%,480px);overflow:visible}.bgw{width:3000px}
-  .fgrid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;padding:8px 16px}.fgrid button{border-radius:14px}
+  .fgrid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;padding:8px 16px}.fgrid>*{border-radius:14px}
   /* סרטון במסך מלא: ביחס של טלפון, במרכז */
   .reels>li{width:min(100%,56.25cqh);margin-inline:auto}
 }
